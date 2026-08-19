@@ -38,6 +38,35 @@ git pull && docker compose up -d --build
 
 Migrations run at startup, so an update never needs a manual database step.
 
+## Without Docker (small servers)
+
+On a 512 MB box, building the image on the server can run out of memory, and the Docker daemon
+itself costs memory Midden could use. Running it directly is simpler there:
+
+```bash
+sudo useradd --system --create-home --home-dir /opt/midden midden
+sudo -u midden git clone <repo> /opt/midden
+cd /opt/midden && sudo -u midden cp .env.example .env   # fill it in
+curl -LsSf https://astral.sh/uv/install.sh | sudo sh -s -- --install-dir /usr/local/bin
+sudo -u midden uv sync --locked --no-dev
+
+sudo cp deploy/midden.service /etc/systemd/system/
+sudo systemctl enable --now midden
+journalctl -u midden -f     # expect "Run polling for bot @..."
+```
+
+The unit restarts on failure, drops privileges and confines writes to the data directories. Add swap
+first if the box has 512 MB or less — a Python build is the usual thing that runs it out:
+
+```bash
+sudo fallocate -l 1G /swapfile && sudo chmod 600 /swapfile
+sudo mkswap /swapfile && sudo swapon /swapfile
+echo '/swapfile none swap sw 0 0' | sudo tee -a /etc/fstab
+```
+
+A spinning disk instead of NVMe is fine here: SQLite writes are a few milliseconds slower, and at
+three users that is invisible.
+
 ## Backups
 
 The raw log is the only thing that cannot be regenerated — every summary, compact and glossary entry
