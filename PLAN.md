@@ -110,13 +110,13 @@
     - _accept:_ WHEN a prompt differs from a fixture by any byte THEN it SHALL be treated as a miss and SHALL NOT replay a near-matching response
     - _accept:_ WHEN a fixture is stored THEN its key SHALL combine the prompt hash and the model identifier, so two providers answering one prompt do not collide
     - _verify (test):_ uv run pytest tests/test_replay_driver.py -q
-- [ ] **T016** Synthetic corpus generator with a manifest of planted defects ← T004
+- [x] **T016** Synthetic corpus generator with a manifest of planted defects ← T004
     - _accept:_ WHEN the generator runs THEN it SHALL produce roughly 300 messages spanning three months from three invented authors, including noise and abandoned threads
     - _accept:_ WHEN the corpus is generated THEN a manifest SHALL record every planted contradiction and discarded option with the message ids that carry each side
     - _accept:_ WHEN the generator is run twice with the same seed THEN it SHALL produce an identical corpus
     - _accept:_ WHEN the corpus is loaded into a database THEN it SHALL be usable by every read-time command without special casing
     - _verify (test):_ uv run pytest tests/test_corpus.py -q
-- [ ] **T017** Prompt verification harness scoring planted-defect recall ← T016, T015, T014
+- [x] **T017** Prompt verification harness scoring planted-defect recall ← T016, T015, T014
     - _accept:_ WHEN the harness runs a prompt against the synthetic corpus THEN it SHALL report how many planted contradictions and discarded options the output recovered
     - _accept:_ WHEN two prompt revisions are scored THEN their recall SHALL be directly comparable on the same corpus
     - _accept:_ WHEN a produced summary omits a section or reorders sections THEN the harness SHALL report a schema violation
