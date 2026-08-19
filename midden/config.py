@@ -85,26 +85,26 @@ def _required(env: Mapping[str, str], name: str) -> str:
 
 def _parse_authors(raw: str) -> Mapping[int, str]:
     authors: dict[int, str] = {}
-    for entry in raw.split(","):
+    for position, entry in enumerate(raw.split(","), start=1):
         pair = entry.strip()
         if not pair:
             continue
         user_id, separator, nickname = pair.partition(":")
         if not separator:
             raise ConfigError(
-                f"{ENV_AUTHORS} entry {pair!r} must use the form <telegram_id>:<nickname>"
+                f"{ENV_AUTHORS} entry #{position} must use the form <telegram_id>:<nickname>"
             )
         nickname = nickname.strip()
         if not nickname:
-            raise ConfigError(f"{ENV_AUTHORS} entry {pair!r} has an empty nickname")
+            raise ConfigError(f"{ENV_AUTHORS} entry #{position} has an empty nickname")
         try:
             parsed_id = int(user_id.strip())
         except ValueError as error:
             raise ConfigError(
-                f"{ENV_AUTHORS} entry {pair!r} has a non-numeric telegram id"
+                f"{ENV_AUTHORS} entry #{position} has a non-numeric telegram id"
             ) from error
         if parsed_id in authors:
-            raise ConfigError(f"{ENV_AUTHORS} lists telegram id {parsed_id} more than once")
+            raise ConfigError(f"{ENV_AUTHORS} entry #{position} repeats an earlier telegram id")
         authors[parsed_id] = nickname
     if not authors:
         raise ConfigError(f"{ENV_AUTHORS} must list at least one <telegram_id>:<nickname> pair")
@@ -127,7 +127,7 @@ def _parse_operator(raw: str, authors: Mapping[int, str]) -> int:
     except ValueError as error:
         raise ConfigError(f"{ENV_OPERATOR_ID} must be a telegram id") from error
     if operator_id not in authors:
-        raise ConfigError(f"{ENV_OPERATOR_ID} {operator_id} is not listed in {ENV_AUTHORS}")
+        raise ConfigError(f"{ENV_OPERATOR_ID} is not listed in {ENV_AUTHORS}")
     return operator_id
 
 
