@@ -25,7 +25,30 @@ Sleeper = Callable[[float], Awaitable[None]]
 
 
 class ProviderError(LLMError):
-    pass
+    def __init__(self, message: str, reason: str = "unknown") -> None:
+        super().__init__(message)
+        self.reason = reason
+
+
+NO_MONEY_MARKERS = ("insufficient balance", "insufficient_quota", "billing", "quota")
+TOO_LONG_MARKERS = ("context", "too long", "max_tokens", "token limit")
+
+
+def classify(status: int, payload: str) -> str:
+    body = payload.casefold()
+    if any(marker in body for marker in NO_MONEY_MARKERS):
+        return "no_money"
+    if status == 402:
+        return "no_money"
+    if status in (401, 403):
+        return "bad_key"
+    if status == 429:
+        return "rate_limited"
+    if status >= 500:
+        return "provider_down"
+    if status in (400, 413) and any(marker in body for marker in TOO_LONG_MARKERS):
+        return "too_long"
+    return "rejected"
 
 
 async def post_json(
@@ -97,17 +120,22 @@ class ProviderLLM:
                 status, headers, payload = await self._transport(self._url, self._headers, body)
             except ServerTimeoutError as error:
                 if attempt == MAX_ATTEMPTS or monotonic() >= deadline:
-                    raise ProviderError(f"{self._model} is unreachable: {error}") from error
+                    raise ProviderError(
+                        f"{self._model} is unreachable: {error}", "unreachable"
+                    ) from error
                 await self._sleeper(BACKOFF_SECONDS * attempt)
                 continue
             except TimeoutError as error:
                 raise ProviderError(
                     f"{self._model} did not answer within {ATTEMPT_TIMEOUT_SECONDS:.0f}s; "
-                    "the generation is already paid for, so it is not repeated"
+                    "the generation is already paid for, so it is not repeated",
+                    "timeout",
                 ) from error
             except ClientError as error:
                 if attempt == MAX_ATTEMPTS or monotonic() >= deadline:
-                    raise ProviderError(f"{self._model} is unreachable: {error}") from error
+                    raise ProviderError(
+                        f"{self._model} is unreachable: {error}", "unreachable"
+                    ) from error
                 await self._sleeper(BACKOFF_SECONDS * attempt)
                 continue
 
@@ -119,15 +147,20 @@ class ProviderLLM:
             if retriable and monotonic() + pause < deadline:
                 await self._sleeper(pause)
                 continue
-            raise ProviderError(f"{self._model} answered {status}: {payload[:EXCERPT_LIMIT]}")
+            raise ProviderError(
+                f"{self._model} answered {status}: {payload[:EXCERPT_LIMIT]}",
+                classify(status, payload),
+            )
 
-        raise ProviderError(f"{self._model} gave no answer in {MAX_ATTEMPTS} attempts")
+        raise ProviderError(
+            f"{self._model} gave no answer in {MAX_ATTEMPTS} attempts", "provider_down"
+        )
 
     def _answer(self, payload: str) -> str:
         try:
             data = json.loads(payload)
         except json.JSONDecodeError as error:
-            raise ProviderError(f"{self._model} returned malformed JSON") from error
+            raise ProviderError(f"{self._model} returned malformed JSON", "garbled") from error
 
         blocks = data.get("content") or []
         text = "".join(
@@ -138,8 +171,11 @@ class ProviderLLM:
         if stop_reason == "max_tokens":
             raise ProviderError(
                 f"{self._model} ran out of output tokens before finishing the answer; "
-                f"raise the token ceiling above {self._max_tokens}"
+                f"raise the token ceiling above {self._max_tokens}",
+                "cut_off",
             )
         if not text:
-            raise ProviderError(f"{self._model} returned no text, stop reason {stop_reason}")
+            raise ProviderError(
+                f"{self._model} returned no text, stop reason {stop_reason}", "empty"
+            )
         return text

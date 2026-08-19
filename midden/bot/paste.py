@@ -9,6 +9,7 @@ from aiogram.types import Message
 from midden.bot import texts
 from midden.bot.delivery import deliver_to
 from midden.bot.deps import Repositories
+from midden.bot.failures import failure_text
 from midden.bot.progress import Progress, typing
 from midden.config import Config
 from midden.llm.base import LLMError
@@ -70,7 +71,7 @@ def build_router() -> Router:
                 await progress.started()
                 result = await rerun(repos, registry, answered, researcher)
         except LLMError as error:
-            await message.answer(texts.MODEL_FAILED.format(reason=error))
+            await message.answer(failure_text(error))
             return
         except ManualPending as pending:
             await message.answer(texts.NEXT_PROMPT_WAITING.format(seq=pending.request.seq))

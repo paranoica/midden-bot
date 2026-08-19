@@ -6,6 +6,7 @@ from collections.abc import Mapping, Sequence
 import pytest
 from aiohttp import ClientError, ServerTimeoutError
 
+from midden.bot.failures import failure_text
 from midden.config import (
     ENV_API_BASE_URL,
     ENV_API_KEY,
@@ -18,7 +19,12 @@ from midden.config import (
     load_config,
 )
 from midden.llm.base import LLM, Tier
-from midden.llm.provider import MESSAGES_PATH, ProviderError, ProviderLLM
+from midden.llm.provider import (
+    MESSAGES_PATH,
+    ProviderError,
+    ProviderLLM,
+    classify,
+)
 from midden.llm.registry import DriverRegistry
 
 BASE_ENV = {ENV_BOT_TOKEN: "1:token", ENV_AUTHORS: "111:alpha"}
@@ -271,3 +277,35 @@ def test_the_base_url_points_the_same_driver_at_another_provider() -> None:
     config = load_config({**PROVIDER_ENV, ENV_API_BASE_URL: "https://api.deepseek.com/anthropic"})
 
     assert config.api_base_url == "https://api.deepseek.com/anthropic"
+
+
+@pytest.mark.parametrize(
+    "status,body,expected",
+    [
+        (402, '{"error":{"message":"Insufficient Balance"}}', "no_money"),
+        (400, '{"error":{"message":"Insufficient Balance"}}', "no_money"),
+        (401, "Authentication Fails", "bad_key"),
+        (429, "slow down", "rate_limited"),
+        (503, "unavailable", "provider_down"),
+        (400, "context length exceeded", "too_long"),
+        (400, "bad request", "rejected"),
+    ],
+)
+def test_a_failure_is_classified_so_the_bot_can_explain_it(
+    status: int, body: str, expected: str
+) -> None:
+    assert classify(status, body) == expected
+
+
+async def test_the_money_running_out_reaches_the_user_as_its_own_message() -> None:
+    recorder = Recorder([refusal(402, '{"error":{"message":"Insufficient Balance"}}')])
+
+    with pytest.raises(ProviderError) as failure:
+        await driver(recorder).complete("промпт")
+
+    assert failure.value.reason == "no_money"
+    assert "кончились деньги" in failure_text(failure.value)
+
+
+def test_an_unclassified_failure_still_says_something_useful() -> None:
+    assert "Модель не ответила" in failure_text(RuntimeError("что-то пошло не так"))
