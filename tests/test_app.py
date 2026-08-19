@@ -21,6 +21,8 @@ def test_dispatcher_registers_routers_and_shared_dependencies(tmp_path: Path) ->
     assert {router.name for router in dispatcher.sub_routers} == {
         "projects",
         "summary",
+        "gaps",
+        "diff",
         "paste",
         "capture",
     }
