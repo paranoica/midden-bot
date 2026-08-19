@@ -64,6 +64,18 @@ class ProjectTerm:
 
 
 @dataclass(frozen=True, slots=True)
+class ResearchFinding:
+    id: int
+    project_id: int
+    query: str
+    title: str
+    url: str
+    snippet: str
+    source: str
+    retrieved_at: str
+
+
+@dataclass(frozen=True, slots=True)
 class Compact:
     id: int
     project_id: int
@@ -98,6 +110,7 @@ class ManualRequest:
     prompt_hash: str
     pin_msg_id_to: int
     pin_compact_ids: str
+    pin_research_id_to: int
     status: str
     response: str | None
     model: str | None
@@ -177,6 +190,19 @@ def _project_term(row: sqlite3.Row) -> ProjectTerm:
     )
 
 
+def _research(row: sqlite3.Row) -> ResearchFinding:
+    return ResearchFinding(
+        id=int(row["id"]),
+        project_id=int(row["project_id"]),
+        query=str(row["query"]),
+        title=str(row["title"]),
+        url=str(row["url"]),
+        snippet=str(row["snippet"]),
+        source=str(row["source"]),
+        retrieved_at=str(row["retrieved_at"]),
+    )
+
+
 def _compact(row: sqlite3.Row) -> Compact:
     return Compact(
         id=int(row["id"]),
@@ -218,6 +244,7 @@ def _manual_request(row: sqlite3.Row) -> ManualRequest:
         prompt_hash=str(row["prompt_hash"]),
         pin_msg_id_to=int(row["pin_msg_id_to"]),
         pin_compact_ids=str(row["pin_compact_ids"]),
+        pin_research_id_to=int(row["pin_research_id_to"]),
         status=str(row["status"]),
         response=None if response is None else str(response),
         model=None if model is None else str(model),
@@ -521,6 +548,60 @@ class ProjectTermRepository:
         return {int(row["compact_id"]) for row in rows}
 
 
+class ResearchRepository:
+    def __init__(self, database: Database) -> None:
+        self.database = database
+
+    def add(
+        self,
+        project_id: int,
+        query: str,
+        title: str,
+        url: str,
+        snippet: str,
+        source: str,
+        added_by: int,
+        retrieved_at: str | None = None,
+    ) -> ResearchFinding:
+        with self.database.transaction() as connection:
+            cursor = connection.execute(
+                "INSERT INTO research_findings (project_id, query, title, url, snippet, source, "
+                "retrieved_at, added_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                (
+                    project_id,
+                    query,
+                    title,
+                    url,
+                    snippet,
+                    source,
+                    retrieved_at or utc_now(),
+                    added_by,
+                ),
+            )
+            row = connection.execute(
+                "SELECT * FROM research_findings WHERE id = ?", (cursor.lastrowid,)
+            ).fetchone()
+        return _research(row)
+
+    def for_project(self, project_id: int, up_to_id: int | None = None) -> list[ResearchFinding]:
+        with self.database.connect() as connection:
+            rows = connection.execute(
+                "SELECT * FROM research_findings WHERE project_id = ? "
+                "AND id <= COALESCE(?, (SELECT COALESCE(MAX(id), 0) FROM research_findings "
+                "WHERE project_id = ?)) ORDER BY id",
+                (project_id, up_to_id, project_id),
+            ).fetchall()
+        return [_research(row) for row in rows]
+
+    def max_id(self, project_id: int) -> int:
+        with self.database.connect() as connection:
+            row = connection.execute(
+                "SELECT COALESCE(MAX(id), 0) AS top FROM research_findings WHERE project_id = ?",
+                (project_id,),
+            ).fetchone()
+        return int(row["top"])
+
+
 class CompactRepository:
     def __init__(self, database: Database) -> None:
         self.database = database
@@ -620,12 +701,13 @@ class ManualRequestRepository:
         prompt_hash: str,
         pin_msg_id_to: int,
         pin_compact_ids: str,
+        pin_research_id_to: int = 0,
     ) -> ManualRequest:
         with self.database.transaction() as connection:
             cursor = connection.execute(
                 "INSERT INTO manual_requests (project_id, requester_id, kind, tier, prompt, "
-                "prompt_hash, pin_msg_id_to, pin_compact_ids, created_at) "
-                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                "prompt_hash, pin_msg_id_to, pin_compact_ids, pin_research_id_to, created_at) "
+                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                 (
                     project_id,
                     requester_id,
@@ -635,6 +717,7 @@ class ManualRequestRepository:
                     prompt_hash,
                     pin_msg_id_to,
                     pin_compact_ids,
+                    pin_research_id_to,
                     utc_now(),
                 ),
             )

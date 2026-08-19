@@ -69,6 +69,7 @@ class ManualLLM:
             prompt_hash=digest,
             pin_msg_id_to=pin.msg_id_to if pin else 0,
             pin_compact_ids=pin.encode() if pin else "[]",
+            pin_research_id_to=pin.research_id_to if pin else 0,
         )
         raise ManualPending(request, self._write(request.seq, prompt))
 

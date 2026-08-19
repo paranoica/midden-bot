@@ -28,6 +28,7 @@ async def produce_summary(
     project: Project,
     requester_id: int,
     up_to_id: int | None = None,
+    research_up_to_id: int | None = None,
     terms: Mapping[str, str] | None = None,
     now: datetime | None = None,
     on_compaction: Callable[[int], Awaitable[None]] | None = None,
@@ -46,6 +47,7 @@ async def produce_summary(
     await extract_pending_terms(repositories, registry, project, requester_id)
     lexicon = dict(terms) if terms is not None else repositories.terms.lexicon(project.id)
 
+    findings = repositories.research.for_project(project.id, up_to_id=research_up_to_id)
     compacts = repositories.compacts.for_project(project.id)
     tail_from = repositories.compacts.highest_covered_message(project.id)
     messages = await asyncio.to_thread(
@@ -61,6 +63,7 @@ async def produce_summary(
         transcripts={},
         terms=lexicon,
         compact_ids=[compact.id for compact in compacts],
+        findings=findings,
     )
     context = CallContext(
         requester_id=requester_id,

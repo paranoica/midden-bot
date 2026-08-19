@@ -49,6 +49,7 @@ ignore = ["RUF001", "RUF002", "RUF003"]
 [tool.ruff.lint.per-file-ignores]
 "midden/llm/manual.py" = ["N818"]
 "midden/pipeline/links.py" = ["ARG002"]
+"midden/research/base.py" = ["ARG002"]
 "tests/*" = ["ARG001"]
 
 [tool.mypy]

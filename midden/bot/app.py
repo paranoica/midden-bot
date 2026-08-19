@@ -10,6 +10,7 @@ from midden.bot import (
     log_commands,
     paste,
     projects,
+    research,
     summary,
     views,
 )
@@ -27,6 +28,7 @@ ROUTER_FACTORIES = (
     export.build_router,
     log_commands.build_router,
     views.build_router,
+    research.build_router,
     paste.build_router,
     capture.build_router,
 )

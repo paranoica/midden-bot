@@ -38,6 +38,7 @@ async def _rerun_summary(
         project,
         requester_id=request.requester_id,
         up_to_id=request.pin_msg_id_to or None,
+        research_up_to_id=request.pin_research_id_to or None,
     )
     return result.summary.body if result.summary is not None else None
 
@@ -54,6 +55,7 @@ async def _rerun_gaps(
         project,
         requester_id=request.requester_id,
         up_to_id=request.pin_msg_id_to or None,
+        research_up_to_id=request.pin_research_id_to or None,
     )
     return result.body
 
@@ -77,6 +79,7 @@ async def _rerun_view(
         view,
         requester_id=request.requester_id,
         up_to_id=request.pin_msg_id_to or None,
+        research_up_to_id=request.pin_research_id_to or None,
     )
     return result.body
 
@@ -93,6 +96,7 @@ async def _rerun_compact(
         project,
         requester_id=request.requester_id,
         up_to_id=request.pin_msg_id_to or None,
+        research_up_to_id=request.pin_research_id_to or None,
     )
     return None
 

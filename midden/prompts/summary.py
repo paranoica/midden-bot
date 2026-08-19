@@ -2,11 +2,12 @@ from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
 
-from midden.db.repositories import Message, Project
+from midden.db.repositories import Message, Project, ResearchFinding
 from midden.llm.base import PromptKind
 from midden.prompts.pin import InputPin
 from midden.prompts.preamble import preamble
 from midden.prompts.render import render_log
+from midden.prompts.research import research_block
 
 SUMMARY_SECTIONS: tuple[str, ...] = (
     "Суть",
@@ -62,6 +63,7 @@ def build_summary_prompt(
     transcripts: Mapping[int, str],
     terms: Mapping[str, str],
     compact_ids: Sequence[int] = (),
+    findings: Sequence[ResearchFinding] = (),
 ) -> tuple[str, InputPin]:
     digests = "\n\n".join(compacts) if compacts else "(no frozen weekly digests yet)"
     prompt = "\n\n".join(
@@ -72,11 +74,13 @@ def build_summary_prompt(
             digests,
             "=== RAW LOG SINCE THE LAST DIGEST ===",
             render_log(messages, transcripts),
+            research_block(findings),
         ]
     )
     pin = InputPin.of(
         project_id=project.id,
         msg_id_to=messages[-1].id if messages else 0,
         compact_ids=compact_ids,
+        research_id_to=findings[-1].id if findings else 0,
     )
     return prompt, pin

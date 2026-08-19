@@ -13,6 +13,7 @@ from midden.db.repositories import (
     PendingCaptureRepository,
     ProjectRepository,
     ProjectTermRepository,
+    ResearchRepository,
     SummaryRepository,
 )
 
@@ -30,6 +31,7 @@ class Repositories:
     manual: ManualRequestRepository
     links: LinkPreviewRepository
     terms: ProjectTermRepository
+    research: ResearchRepository
 
     @classmethod
     def build(cls, database: Database) -> Repositories:
@@ -43,6 +45,7 @@ class Repositories:
             manual=ManualRequestRepository(database),
             links=LinkPreviewRepository(database),
             terms=ProjectTermRepository(database),
+            research=ResearchRepository(database),
         )
 
 
