@@ -9,6 +9,7 @@ from aiogram.types import Message
 from midden.bot import texts
 from midden.bot.delivery import deliver_to
 from midden.bot.deps import Repositories
+from midden.bot.progress import Progress, typing
 from midden.config import Config
 from midden.llm.base import LLMError
 from midden.llm.fixtures import FixtureStore
@@ -61,8 +62,11 @@ def build_router() -> Router:
         FixtureStore(config.fixtures_dir).record(answered.prompt, config.manual_model, response)
         await message.answer(texts.PASTE_ACCEPTED.format(seq=seq))
 
+        progress = Progress(message)
         try:
-            result = await rerun(repos, registry, answered)
+            async with typing(message):
+                await progress.started()
+                result = await rerun(repos, registry, answered)
         except LLMError as error:
             await message.answer(texts.MODEL_FAILED.format(reason=error))
             return

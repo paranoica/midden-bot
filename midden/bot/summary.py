@@ -7,6 +7,7 @@ from aiogram.types import Message
 from midden.bot import texts
 from midden.bot.delivery import deliver, deliver_to
 from midden.bot.deps import Repositories
+from midden.bot.progress import Progress, typing
 from midden.config import Config
 from midden.llm.base import LLMError
 from midden.llm.manual import ManualPending
@@ -31,13 +32,18 @@ def build_router() -> Router:
             await message.answer(texts.NO_CURRENT_PROJECT)
             return
 
-        async def announce(count: int) -> None:
-            await message.answer(texts.COMPACTING.format(count=count))
-
+        progress = Progress(message)
         try:
-            result = await produce_summary(
-                repos, registry, project, requester_id=author_id, on_compaction=announce
-            )
+            async with typing(message):
+                await progress.started()
+                result = await produce_summary(
+                    repos,
+                    registry,
+                    project,
+                    requester_id=author_id,
+                    on_compaction=progress.compacting,
+                    on_week=progress.week,
+                )
         except LLMError as error:
             await message.answer(texts.MODEL_FAILED.format(reason=error))
             return

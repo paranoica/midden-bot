@@ -31,6 +31,7 @@ async def find_gaps(
     up_to_id: int | None = None,
     research_up_to_id: int | None = None,
     on_compaction: Callable[[int], Awaitable[None]] | None = None,
+    on_week: Callable[[int, int], Awaitable[None]] | None = None,
 ) -> GapsResult:
     if repositories.messages.max_id(project.id) == 0:
         return GapsResult(body=None, empty=True)
@@ -41,7 +42,7 @@ async def find_gaps(
         if awaiting:
             await on_compaction(len(awaiting))
     await compact_pending_weeks(
-        repositories, registry, project, requester_id, now=now, terms=lexicon
+        repositories, registry, project, requester_id, now=now, terms=lexicon, on_week=on_week
     )
     await extract_pending_terms(repositories, registry, project, requester_id)
     lexicon = dict(terms) if terms is not None else repositories.terms.lexicon(project.id)

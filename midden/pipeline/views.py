@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import asyncio
-from collections.abc import Mapping
+from collections.abc import Awaitable, Callable, Mapping
 from dataclasses import dataclass
 from datetime import datetime
 
@@ -31,13 +31,14 @@ async def produce_view(
     now: datetime | None = None,
     up_to_id: int | None = None,
     research_up_to_id: int | None = None,
+    on_week: Callable[[int, int], Awaitable[None]] | None = None,
 ) -> ViewResult:
     if repositories.messages.max_id(project.id) == 0:
         return ViewResult(body=None, empty=True)
 
     lexicon = dict(terms) if terms is not None else repositories.terms.lexicon(project.id)
     await compact_pending_weeks(
-        repositories, registry, project, requester_id, now=now, terms=lexicon
+        repositories, registry, project, requester_id, now=now, terms=lexicon, on_week=on_week
     )
     await extract_pending_terms(repositories, registry, project, requester_id)
     if terms is None:

@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import asyncio
-from collections.abc import Mapping, Sequence
+from collections.abc import Awaitable, Callable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime
 
@@ -84,10 +84,13 @@ async def compact_pending_weeks(
     requester_id: int,
     now: datetime | None = None,
     terms: Mapping[str, str] | None = None,
+    on_week: Callable[[int, int], Awaitable[None]] | None = None,
 ) -> Sequence[Compact]:
     awaiting = await asyncio.to_thread(weeks_awaiting_compaction, repositories, project, now)
     written: list[Compact] = []
-    for pending in awaiting:
+    for index, pending in enumerate(awaiting, start=1):
+        if on_week is not None:
+            await on_week(index, len(awaiting))
         written.append(
             await compact_week(repositories, registry, project, pending, requester_id, terms)
         )

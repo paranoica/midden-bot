@@ -100,3 +100,18 @@ async def test_messages_inside_compacted_weeks_are_not_sent_twice(
     covered = repositories.compacts.highest_covered_message(project.id)
     tail = repositories.messages.raw_log(project.id, after_id=covered)
     assert [message.text for message in tail] == ["хвост этой недели"]
+
+
+async def test_progress_is_reported_for_every_week_being_compacted(
+    repositories: Repositories, registry: DriverRegistry
+) -> None:
+    project = _seed(repositories)
+    seen: list[tuple[int, int]] = []
+
+    async def on_week(done: int, total: int) -> None:
+        seen.append((done, total))
+
+    await produce_summary(repositories, registry, project, ALPHA, now=NOW, on_week=on_week)
+
+    assert seen != []
+    assert seen == [(index, len(seen)) for index in range(1, len(seen) + 1)]
