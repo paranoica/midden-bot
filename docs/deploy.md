@@ -30,13 +30,29 @@ The container runs as an unprivileged user (`uid 10001`). All state lives in the
 `midden-data`, mounted at `/data`: the database, prompt files, fixtures, audio and exports. Nothing
 persistent is written into the image.
 
-Update:
+## Updating
+
+Migrations run at startup and are **forward-only** — there is no down-migration. A bad one cannot be
+undone, only restored from a copy taken before it ran. So every update backs up first:
 
 ```bash
-git pull && docker compose up -d --build
+deploy/update.sh          # systemd install
 ```
 
-Migrations run at startup, so an update never needs a manual database step.
+It records the current revision, copies the database with SQLite's backup API, pulls, syncs
+dependencies, restarts, and waits for `Run polling` in the journal. If the bot does not come up it
+rolls the code back automatically and prints the exact command to restore the database — which is
+only needed if a migration already ran.
+
+Under Docker the equivalent is:
+
+```bash
+tools/backup.sh backups && git pull && docker compose up -d --build && docker compose logs -f
+```
+
+Because a schema change is the only irreversible part of an update, glance at
+`midden/db/migrations/` before pulling: if nothing new appeared there, the update is trivially safe
+and the worst case is restarting the old revision.
 
 ## Without Docker (small servers)
 
