@@ -713,7 +713,3 @@ class PendingCaptureRepository:
                 "SELECT * FROM pending_captures WHERE user_id = ? ORDER BY id", (user_id,)
             ).fetchall()
         return [_pending(row) for row in rows]
-
-    def clear_for(self, user_id: int) -> None:
-        with self.database.transaction() as connection:
-            connection.execute("DELETE FROM pending_captures WHERE user_id = ?", (user_id,))
