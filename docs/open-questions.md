@@ -16,12 +16,6 @@ no key and keeps raw thoughts off third-party servers but adds a heavy dependenc
 a hosted transcription API, which is less code but needs the key that does not yet exist; no leaning
 stated; affects the deferred voice task only, per D-020).
 
-<!-- @anchor decision:deploy-target -->
-TODO(decision: where Midden runs once it leaves the developer's machine — a VPS with systemd, a
-container host, or a home machine that is always on — and consequently where the SQLite file lives and
-how it is backed up; the first milestone deliberately runs locally, per D-021; affects the deployment
-task and the backup task, not any handler).
-
 <!-- @anchor decision:export-git-remote -->
 TODO(decision: which private repository receives the Export bundle and whether the commit is automated
 from Midden or performed by a human; automating it means giving the bot process a write credential,

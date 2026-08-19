@@ -420,3 +420,16 @@
 - **Consequences:** The Summary gains a third input kind alongside Compacts and the raw tail, so the
   Input pin must cover the research block too, or a re-run stops being byte-identical. Until the seam
   exists, external questions stay in section 7 as things to check, which is the current behaviour.
+
+<!-- @anchor decision:deploy-target refs:term:midden,term:raw-log -->
+### D-037 — Midden runs on a small VPS in a container, with the raw log backed up off the host
+- **Context:** Nobody in the group has a machine that stays on, so the local-first stage
+  (`decision:local-first-deployment`) has no home. The requirements are tiny — long polling needs no
+  public address, and three users produce a few thousand rows a year.
+- **Decision:** The bot runs on the cheapest available VPS tier as a Docker container defined by
+  `docker-compose.yml`, restarting unless stopped, with all state in one named volume. The container
+  runs as an unprivileged user. Backups copy the database with SQLite's own backup API — never a
+  plain file copy of a live WAL database — and are kept off the host.
+- **Consequences:** Relocating between providers is copying one volume. Because the host is now
+  someone else's machine, the raw log leaves the group's own hardware, which raises the value of the
+  Export bundle as an independent copy. Audio is excluded from backups until retention is settled.
