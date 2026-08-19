@@ -137,3 +137,28 @@ def test_pointer_cannot_reference_a_missing_project(
 ) -> None:
     with pytest.raises(sqlite3.IntegrityError):
         current_projects.set(111, 999)
+
+
+def test_search_matches_cyrillic_case_insensitively_through_the_index(
+    projects: ProjectRepository, messages: MessageRepository
+) -> None:
+    project = projects.create("midden")
+    messages.add(project.id, "мито", 111, "Нужен АГЕНТ для идей")
+
+    assert [m.text for m in messages.search(project.id, "агент")] == ["Нужен АГЕНТ для идей"]
+    assert [m.text for m in messages.search(project.id, "АГЕНТ")] == ["Нужен АГЕНТ для идей"]
+    assert messages.search(project.id, "робот") == []
+
+
+@pytest.mark.parametrize("needle", ["100%", "a_b", "back\\slash"])
+def test_search_treats_wildcards_as_literal_text(
+    projects: ProjectRepository, messages: MessageRepository, needle: str
+) -> None:
+    project = projects.create("midden")
+    messages.add(project.id, "мито", 111, f"строка с {needle} внутри")
+    messages.add(project.id, "мито", 111, "совсем другая строка")
+
+    found = messages.search(project.id, needle)
+
+    assert len(found) == 1
+    assert needle in found[0].text

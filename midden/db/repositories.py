@@ -298,14 +298,15 @@ class MessageRepository:
     ) -> Message:
         with self.database.transaction() as connection:
             cursor = connection.execute(
-                "INSERT INTO messages (project_id, author, author_id, ts, text, source, "
-                "raw_audio_path) VALUES (?, ?, ?, ?, ?, ?, ?)",
+                "INSERT INTO messages (project_id, author, author_id, ts, text, text_folded, "
+                "source, raw_audio_path) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
                 (
                     project_id,
                     author,
                     author_id,
                     ts or utc_now(),
                     text,
+                    text.casefold(),
                     source.value,
                     raw_audio_path,
                 ),
@@ -337,10 +338,18 @@ class MessageRepository:
         return [_message(row) for row in reversed(rows)]
 
     def search(self, project_id: int, needle: str) -> list[Message]:
-        folded = needle.casefold()
-        return [
-            message for message in self.raw_log(project_id) if folded in message.text.casefold()
-        ]
+        pattern = (
+            "%"
+            + needle.casefold().replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+            + "%"
+        )
+        with self.database.connect() as connection:
+            rows = connection.execute(
+                "SELECT * FROM messages WHERE project_id = ? AND hidden = 0 "
+                "AND text_folded LIKE ? ESCAPE '\\' ORDER BY id",
+                (project_id, pattern),
+            ).fetchall()
+        return [_message(row) for row in rows]
 
     def last_by_author(self, project_id: int, author_id: int) -> Message | None:
         with self.database.connect() as connection:
@@ -362,14 +371,15 @@ class MessageRepository:
         with self.database.transaction() as connection:
             for item in items:
                 connection.execute(
-                    "INSERT INTO messages (project_id, author, author_id, ts, text, source, "
-                    "raw_audio_path) VALUES (?, ?, ?, ?, ?, ?, ?)",
+                    "INSERT INTO messages (project_id, author, author_id, ts, text, "
+                    "text_folded, source, raw_audio_path) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
                     (
                         project_id,
                         item.author,
                         item.user_id,
                         item.ts,
                         item.text,
+                        item.text.casefold(),
                         item.source.value,
                         item.raw_audio_path,
                     ),
