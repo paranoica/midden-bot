@@ -30,6 +30,9 @@ cp .env.example .env         # then fill in the bot token and the author roster
 uv run python -m midden      # start the bot (long polling)
 ```
 
+Run the test suite with `uv run pytest -q`, and regenerate the synthetic test corpus with
+`uv run python tools/gen_corpus.py`.
+
 `MIDDEN_LLM_DRIVER=fake` needs no API key and is enough to exercise capture, projects, ranges,
 freezing and export. `manual` puts a human in the model's place: the bot writes the assembled prompt
 to `prompts/out_NNN.txt` and you feed a real model's answer back with `/paste NNN`.
@@ -46,6 +49,7 @@ to `prompts/out_NNN.txt` and you feed a real model's answer back with `/paste NN
 | `/diff` | what changed since the previous summary |
 | `/q` · `/team` · `/pitch` | open questions · roles needed · pitch-shaped condensation |
 | `/log <n>` · `/find <word>` · `/undo` | read and correct the raw log |
+| `/archive` · `/unarchive <name>` | hide a dead end from the picker, or bring it back |
 | `/export` | Markdown bundle of the log and the latest summary |
 | `/paste <n>` | supply a model response when running the manual driver |
 
