@@ -87,14 +87,14 @@
     - _verify (manual):_ push a branch and confirm both the ci and spec-gate workflows go green
 
 ## S2
-- [ ] **T013** Manual driver: write prompts to disk, persist the pending request ← T008, T003
+- [x] **T013** Manual driver: write prompts to disk, persist the pending request ← T008, T003
     - _accept:_ WHEN the Manual driver is handed a prompt whose hash already has a stored answer THEN it SHALL return that answer without writing a new request
     - _accept:_ WHEN the Manual driver is handed a prompt with no stored answer THEN it SHALL write the prompt to prompts/out_NNN.txt with a monotonic sequence number, persist a pending request carrying the prompt hash, deliver it to the operator with that sequence number, and raise manual pending
     - _accept:_ WHEN manual pending is raised THEN the triggering command SHALL report the sequence number in Russian and stop, and nothing SHALL be held in memory awaiting the answer
     - _accept:_ WHEN the process restarts THEN a pending request SHALL still be answerable
     - _accept:_ WHEN a pending request is written THEN it SHALL record the requester's telegram id and the input pin, so the re-run rebuilds the identical prompt and the result reaches whoever asked for it
     - _verify (test):_ uv run pytest tests/test_manual_driver.py -q
-- [ ] **T014** /paste command: feed a human-supplied response back into the pipeline ← T013, T010
+- [x] **T014** /paste command: feed a human-supplied response back into the pipeline ← T013, T010
     - _accept:_ WHEN the operator issues /paste with a sequence number and a response THEN the response SHALL be stored against that request's prompt hash and the command that raised it SHALL be re-run
     - _accept:_ WHEN the command is re-run THEN it SHALL rebuild the identical prompt, receive the stored answer and complete, producing an artifact indistinguishable from one produced by a real provider driver
     - _accept:_ WHEN /paste names an unknown or already answered sequence number THEN the bot SHALL refuse and SHALL NOT overwrite an existing response
@@ -103,7 +103,7 @@
     - _accept:_ WHEN the re-run completes THEN the result SHALL be delivered to the user who originally asked, not to the operator who answered
     - _accept:_ WHEN messages are captured between the pending request and the paste THEN the rebuilt prompt SHALL be byte-identical because it is rebuilt from the stored input pin
     - _verify (test):_ uv run pytest tests/test_paste.py -q
-- [ ] **T015** Replay driver and the fixtures store ← T008
+- [x] **T015** Replay driver and the fixtures store ← T008
     - _accept:_ WHEN the Replay driver receives a prompt whose exact SHA-256 matches a stored fixture THEN it SHALL return the recorded response without a network call
     - _accept:_ WHEN the Replay driver receives a prompt with no matching fixture THEN it SHALL fail loudly rather than fabricate a response
     - _accept:_ WHEN a fixture is recorded THEN it SHALL contain no real Telegram id, nickname, token or key

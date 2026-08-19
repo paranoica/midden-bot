@@ -464,7 +464,7 @@
       "id": "T013",
       "title": "Manual driver: write prompts to disk, persist the pending request",
       "sprint": "S2",
-      "status": "todo",
+      "status": "done",
       "dependencies": [
         "T008",
         "T003"
@@ -505,7 +505,7 @@
       "id": "T014",
       "title": "/paste command: feed a human-supplied response back into the pipeline",
       "sprint": "S2",
-      "status": "todo",
+      "status": "done",
       "dependencies": [
         "T013",
         "T010"
@@ -549,7 +549,7 @@
       "id": "T015",
       "title": "Replay driver and the fixtures store",
       "sprint": "S2",
-      "status": "todo",
+      "status": "done",
       "dependencies": [
         "T008"
       ],
