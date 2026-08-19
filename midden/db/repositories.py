@@ -318,12 +318,12 @@ class MessageRepository:
     def raw_log(
         self, project_id: int, after_id: int = 0, up_to_id: int | None = None
     ) -> list[Message]:
-        ceiling = up_to_id if up_to_id is not None else self.max_id(project_id)
         with self.database.connect() as connection:
             rows = connection.execute(
                 "SELECT * FROM messages WHERE project_id = ? AND hidden = 0 AND id > ? "
-                "AND id <= ? ORDER BY id",
-                (project_id, after_id, ceiling),
+                "AND id <= COALESCE(?, (SELECT COALESCE(MAX(id), 0) FROM messages "
+                "WHERE project_id = ?)) ORDER BY id",
+                (project_id, after_id, up_to_id, project_id),
             ).fetchall()
         return [_message(row) for row in rows]
 
