@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Awaitable, Callable, Mapping
 from dataclasses import dataclass
 from datetime import datetime
 
@@ -9,7 +9,7 @@ from midden.db.repositories import Project
 from midden.llm.base import PromptKind, Tier
 from midden.llm.manual import CallContext
 from midden.llm.registry import DriverRegistry
-from midden.pipeline.compaction import compact_pending_weeks
+from midden.pipeline.compaction import compact_pending_weeks, weeks_awaiting_compaction
 from midden.pipeline.terms import extract_pending_terms
 from midden.prompts.gaps import build_gaps_prompt
 
@@ -28,11 +28,16 @@ async def find_gaps(
     terms: Mapping[str, str] | None = None,
     now: datetime | None = None,
     up_to_id: int | None = None,
+    on_compaction: Callable[[int], Awaitable[None]] | None = None,
 ) -> GapsResult:
     if repositories.messages.max_id(project.id) == 0:
         return GapsResult(body=None, empty=True)
 
     lexicon = dict(terms) if terms is not None else repositories.terms.lexicon(project.id)
+    if on_compaction is not None:
+        awaiting = weeks_awaiting_compaction(repositories, project, now)
+        if awaiting:
+            await on_compaction(len(awaiting))
     await compact_pending_weeks(
         repositories, registry, project, requester_id, now=now, terms=lexicon
     )

@@ -10,7 +10,6 @@ from midden.bot.deps import Repositories
 from midden.config import Config
 from midden.llm.manual import ManualPending
 from midden.llm.registry import DriverRegistry
-from midden.pipeline.compaction import weeks_awaiting_compaction
 from midden.pipeline.gaps import find_gaps
 
 
@@ -31,12 +30,13 @@ def build_router() -> Router:
             await message.answer(texts.NO_CURRENT_PROJECT)
             return
 
-        pending_weeks = weeks_awaiting_compaction(repos, project)
-        if pending_weeks:
-            await message.answer(texts.COMPACTING.format(count=len(pending_weeks)))
+        async def announce(count: int) -> None:
+            await message.answer(texts.COMPACTING.format(count=count))
 
         try:
-            result = await find_gaps(repos, registry, project, requester_id=author_id)
+            result = await find_gaps(
+                repos, registry, project, requester_id=author_id, on_compaction=announce
+            )
         except ManualPending as pending:
             await message.answer(
                 texts.MANUAL_PENDING.format(seq=pending.request.seq, path=pending.path)
