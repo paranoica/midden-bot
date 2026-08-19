@@ -114,6 +114,9 @@ class PendingCapture:
     ts: str
 
 
+SEARCH_LIMIT = 200
+
+
 def fts_query(needle: str) -> str:
     """Build a prefix MATCH query, quoting each token so punctuation cannot become syntax."""
     tokens = [token for token in re.split(r"\W+", needle, flags=re.UNICODE) if token]
@@ -344,7 +347,7 @@ class MessageRepository:
             ).fetchall()
         return [_message(row) for row in reversed(rows)]
 
-    def search(self, project_id: int, needle: str) -> list[Message]:
+    def search(self, project_id: int, needle: str, limit: int = SEARCH_LIMIT) -> list[Message]:
         query = fts_query(needle)
         if not query:
             return []
@@ -352,8 +355,9 @@ class MessageRepository:
         with self.database.connect() as connection:
             rows = connection.execute(
                 "SELECT m.* FROM messages m JOIN messages_fts f ON f.rowid = m.id "
-                "WHERE messages_fts MATCH ? AND m.project_id = ? AND m.hidden = 0 ORDER BY m.id",
-                (query, project_id),
+                "WHERE messages_fts MATCH ? AND m.project_id = ? AND m.hidden = 0 "
+                "ORDER BY m.id LIMIT ?",
+                (query, project_id, limit),
             ).fetchall()
         return [_message(row) for row in rows]
 

@@ -5,6 +5,7 @@ import sqlite3
 import pytest
 
 from midden.db.repositories import (
+    SEARCH_LIMIT,
     CurrentProjectRepository,
     MessageRepository,
     ProjectExistsError,
@@ -177,3 +178,12 @@ def test_search_is_scoped_to_the_project(
     messages.add(second.id, "мито", 111, "общее слово там")
 
     assert [m.text for m in messages.search(first.id, "общее")] == ["общее слово тут"]
+
+
+def test_search_is_bounded(projects: ProjectRepository, messages: MessageRepository) -> None:
+    project = projects.create("midden")
+    for index in range(SEARCH_LIMIT + 20):
+        messages.add(project.id, "мито", 111, f"повторяющееся слово запись {index}")
+
+    assert len(messages.search(project.id, "повторяющееся")) == SEARCH_LIMIT
+    assert len(messages.search(project.id, "повторяющееся", limit=5)) == 5

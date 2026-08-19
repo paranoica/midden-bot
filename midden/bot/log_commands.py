@@ -9,7 +9,7 @@ from aiogram.types import Message
 from midden.bot import texts
 from midden.bot.delivery import deliver
 from midden.bot.deps import Repositories
-from midden.db.repositories import Project
+from midden.db.repositories import SEARCH_LIMIT, Project
 from midden.pipeline.log_commands import undo_last
 from midden.prompts.render import render_log
 
@@ -79,9 +79,13 @@ def build_router() -> Router:
             await message.answer(texts.FIND_NOTHING.format(needle=needle))
             return
 
+        body = render_log(found, {})
+        if len(found) == SEARCH_LIMIT:
+            body = f"{texts.FIND_TRUNCATED.format(limit=SEARCH_LIMIT)}\n\n{body}"
+
         await deliver(
             message,
-            render_log(found, {}),
+            body,
             filename=f"{project.name}-find.md",
             caption=texts.FIND_AS_FILE.format(name=project.name),
         )
