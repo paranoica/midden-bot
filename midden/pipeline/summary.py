@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import asyncio
 from collections.abc import Awaitable, Callable, Mapping
 from dataclasses import dataclass
 from datetime import datetime
@@ -47,7 +48,9 @@ async def produce_summary(
 
     compacts = repositories.compacts.for_project(project.id)
     tail_from = repositories.compacts.highest_covered_message(project.id)
-    messages = repositories.messages.raw_log(project.id, after_id=tail_from, up_to_id=up_to_id)
+    messages = await asyncio.to_thread(
+        repositories.messages.raw_log, project.id, tail_from, up_to_id
+    )
     if not compacts and not messages:
         return SummaryResult(summary=None, empty=True, compacted_weeks=len(written))
 
