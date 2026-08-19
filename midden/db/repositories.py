@@ -44,6 +44,19 @@ class Message:
 
 
 @dataclass(frozen=True, slots=True)
+class Compact:
+    id: int
+    project_id: int
+    period_start: str
+    period_end: str
+    body: str
+    msg_id_from: int
+    msg_id_to: int
+    frozen: bool
+    model: str
+
+
+@dataclass(frozen=True, slots=True)
 class Summary:
     id: int
     project_id: int
@@ -106,6 +119,20 @@ def _message(row: sqlite3.Row) -> Message:
         source=MessageSource(str(row["source"])),
         raw_audio_path=None if audio is None else str(audio),
         hidden=bool(row["hidden"]),
+    )
+
+
+def _compact(row: sqlite3.Row) -> Compact:
+    return Compact(
+        id=int(row["id"]),
+        project_id=int(row["project_id"]),
+        period_start=str(row["period_start"]),
+        period_end=str(row["period_end"]),
+        body=str(row["body"]),
+        msg_id_from=int(row["msg_id_from"]),
+        msg_id_to=int(row["msg_id_to"]),
+        frozen=bool(row["frozen"]),
+        model=str(row["model"]),
     )
 
 
@@ -314,6 +341,59 @@ class CurrentProjectRepository:
     def clear_for_project(self, project_id: int) -> None:
         with self.database.transaction() as connection:
             connection.execute("DELETE FROM current_projects WHERE project_id = ?", (project_id,))
+
+
+class CompactRepository:
+    def __init__(self, database: Database) -> None:
+        self.database = database
+
+    def add(
+        self,
+        project_id: int,
+        period_start: str,
+        period_end: str,
+        body: str,
+        msg_id_from: int,
+        msg_id_to: int,
+        model: str,
+    ) -> Compact:
+        with self.database.transaction() as connection:
+            cursor = connection.execute(
+                "INSERT INTO compacts (project_id, period_start, period_end, body, msg_id_from, "
+                "msg_id_to, frozen, created_at, model) VALUES (?, ?, ?, ?, ?, ?, 1, ?, ?)",
+                (
+                    project_id,
+                    period_start,
+                    period_end,
+                    body,
+                    msg_id_from,
+                    msg_id_to,
+                    utc_now(),
+                    model,
+                ),
+            )
+            row = connection.execute(
+                "SELECT * FROM compacts WHERE id = ?", (cursor.lastrowid,)
+            ).fetchone()
+        return _compact(row)
+
+    def for_project(self, project_id: int) -> list[Compact]:
+        with self.database.connect() as connection:
+            rows = connection.execute(
+                "SELECT * FROM compacts WHERE project_id = ? ORDER BY period_start", (project_id,)
+            ).fetchall()
+        return [_compact(row) for row in rows]
+
+    def periods(self, project_id: int) -> set[str]:
+        return {compact.period_start for compact in self.for_project(project_id)}
+
+    def highest_covered_message(self, project_id: int) -> int:
+        with self.database.connect() as connection:
+            row = connection.execute(
+                "SELECT COALESCE(MAX(msg_id_to), 0) AS top FROM compacts WHERE project_id = ?",
+                (project_id,),
+            ).fetchone()
+        return int(row["top"])
 
 
 class SummaryRepository:

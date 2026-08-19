@@ -5,6 +5,7 @@ from dataclasses import dataclass
 from midden.config import Config
 from midden.db.connection import Database
 from midden.db.repositories import (
+    CompactRepository,
     CurrentProjectRepository,
     ManualRequestRepository,
     MessageRepository,
@@ -23,6 +24,7 @@ class Repositories:
     current: CurrentProjectRepository
     pending: PendingCaptureRepository
     summaries: SummaryRepository
+    compacts: CompactRepository
     manual: ManualRequestRepository
 
     @classmethod
@@ -33,6 +35,7 @@ class Repositories:
             current=CurrentProjectRepository(database),
             pending=PendingCaptureRepository(database),
             summaries=SummaryRepository(database),
+            compacts=CompactRepository(database),
             manual=ManualRequestRepository(database),
         )
 
