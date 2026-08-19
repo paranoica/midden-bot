@@ -18,6 +18,7 @@ ENV_DB_PATH = "MIDDEN_DB_PATH"
 ENV_PROMPTS_DIR = "MIDDEN_PROMPTS_DIR"
 ENV_AUDIO_DIR = "MIDDEN_AUDIO_DIR"
 ENV_FIXTURES_DIR = "MIDDEN_FIXTURES_DIR"
+ENV_MANUAL_MODEL = "MIDDEN_MANUAL_MODEL"
 
 REQUIRED_VARS: tuple[str, ...] = (ENV_BOT_TOKEN, ENV_AUTHORS)
 OPTIONAL_VARS: tuple[str, ...] = (
@@ -29,6 +30,7 @@ OPTIONAL_VARS: tuple[str, ...] = (
     ENV_PROMPTS_DIR,
     ENV_AUDIO_DIR,
     ENV_FIXTURES_DIR,
+    ENV_MANUAL_MODEL,
 )
 KNOWN_VARS: tuple[str, ...] = REQUIRED_VARS + OPTIONAL_VARS
 
@@ -57,6 +59,7 @@ class Config:
     driver: DriverKind
     model_analytic: str | None
     model_cheap: str | None
+    manual_model: str
     db_path: Path
     prompts_dir: Path
     audio_dir: Path
@@ -148,6 +151,7 @@ def load_config(env: Mapping[str, str] | None = None) -> Config:
         driver=driver,
         model_analytic=_optional(env, ENV_MODEL_ANALYTIC),
         model_cheap=_optional(env, ENV_MODEL_CHEAP),
+        manual_model=_optional(env, ENV_MANUAL_MODEL) or "manual",
         db_path=_path(env, ENV_DB_PATH, DEFAULT_DB_PATH),
         prompts_dir=_path(env, ENV_PROMPTS_DIR, DEFAULT_PROMPTS_DIR),
         audio_dir=_path(env, ENV_AUDIO_DIR, DEFAULT_AUDIO_DIR),

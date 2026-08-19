@@ -55,6 +55,22 @@ class Summary:
 
 
 @dataclass(frozen=True, slots=True)
+class ManualRequest:
+    seq: int
+    project_id: int | None
+    requester_id: int
+    kind: str
+    tier: str
+    prompt: str
+    prompt_hash: str
+    pin_msg_id_to: int
+    pin_compact_ids: str
+    status: str
+    response: str | None
+    model: str | None
+
+
+@dataclass(frozen=True, slots=True)
 class PendingCapture:
     id: int
     user_id: int
@@ -103,6 +119,26 @@ def _summary(row: sqlite3.Row) -> Summary:
         based_on_compacts=str(row["based_on_compacts"]),
         based_on_msg_to=None if based_on is None else int(based_on),
         model=str(row["model"]),
+    )
+
+
+def _manual_request(row: sqlite3.Row) -> ManualRequest:
+    project_id = row["project_id"]
+    response = row["response"]
+    model = row["model"]
+    return ManualRequest(
+        seq=int(row["seq"]),
+        project_id=None if project_id is None else int(project_id),
+        requester_id=int(row["requester_id"]),
+        kind=str(row["kind"]),
+        tier=str(row["tier"]),
+        prompt=str(row["prompt"]),
+        prompt_hash=str(row["prompt_hash"]),
+        pin_msg_id_to=int(row["pin_msg_id_to"]),
+        pin_compact_ids=str(row["pin_compact_ids"]),
+        status=str(row["status"]),
+        response=None if response is None else str(response),
+        model=None if model is None else str(model),
     )
 
 
@@ -203,11 +239,15 @@ class MessageRepository:
             ).fetchone()
         return _message(row)
 
-    def raw_log(self, project_id: int, after_id: int = 0) -> list[Message]:
+    def raw_log(
+        self, project_id: int, after_id: int = 0, up_to_id: int | None = None
+    ) -> list[Message]:
+        ceiling = up_to_id if up_to_id is not None else self.max_id(project_id)
         with self.database.connect() as connection:
             rows = connection.execute(
-                "SELECT * FROM messages WHERE project_id = ? AND hidden = 0 AND id > ? ORDER BY id",
-                (project_id, after_id),
+                "SELECT * FROM messages WHERE project_id = ? AND hidden = 0 AND id > ? "
+                "AND id <= ? ORDER BY id",
+                (project_id, after_id, ceiling),
             ).fetchall()
         return [_message(row) for row in rows]
 
@@ -306,6 +346,83 @@ class SummaryRepository:
                 (project_id, limit),
             ).fetchall()
         return [_summary(row) for row in rows]
+
+
+class ManualRequestRepository:
+    def __init__(self, database: Database) -> None:
+        self.database = database
+
+    def add(
+        self,
+        requester_id: int,
+        project_id: int | None,
+        kind: str,
+        tier: str,
+        prompt: str,
+        prompt_hash: str,
+        pin_msg_id_to: int,
+        pin_compact_ids: str,
+    ) -> ManualRequest:
+        with self.database.transaction() as connection:
+            cursor = connection.execute(
+                "INSERT INTO manual_requests (project_id, requester_id, kind, tier, prompt, "
+                "prompt_hash, pin_msg_id_to, pin_compact_ids, created_at) "
+                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                (
+                    project_id,
+                    requester_id,
+                    kind,
+                    tier,
+                    prompt,
+                    prompt_hash,
+                    pin_msg_id_to,
+                    pin_compact_ids,
+                    utc_now(),
+                ),
+            )
+            row = connection.execute(
+                "SELECT * FROM manual_requests WHERE seq = ?", (cursor.lastrowid,)
+            ).fetchone()
+        return _manual_request(row)
+
+    def get(self, seq: int) -> ManualRequest | None:
+        with self.database.connect() as connection:
+            row = connection.execute(
+                "SELECT * FROM manual_requests WHERE seq = ?", (seq,)
+            ).fetchone()
+        return None if row is None else _manual_request(row)
+
+    def answered_for(self, prompt_hash: str) -> ManualRequest | None:
+        with self.database.connect() as connection:
+            row = connection.execute(
+                "SELECT * FROM manual_requests WHERE prompt_hash = ? AND status = 'answered' "
+                "ORDER BY seq DESC LIMIT 1",
+                (prompt_hash,),
+            ).fetchone()
+        return None if row is None else _manual_request(row)
+
+    def pending_for(self, prompt_hash: str) -> ManualRequest | None:
+        with self.database.connect() as connection:
+            row = connection.execute(
+                "SELECT * FROM manual_requests WHERE prompt_hash = ? AND status = 'pending' "
+                "ORDER BY seq LIMIT 1",
+                (prompt_hash,),
+            ).fetchone()
+        return None if row is None else _manual_request(row)
+
+    def answer(self, seq: int, response: str, model: str) -> ManualRequest | None:
+        with self.database.transaction() as connection:
+            updated = connection.execute(
+                "UPDATE manual_requests SET status = 'answered', response = ?, model = ?, "
+                "answered_at = ? WHERE seq = ? AND status = 'pending'",
+                (response, model, utc_now(), seq),
+            )
+            if updated.rowcount == 0:
+                return None
+            row = connection.execute(
+                "SELECT * FROM manual_requests WHERE seq = ?", (seq,)
+            ).fetchone()
+        return _manual_request(row)
 
 
 class PendingCaptureRepository:
