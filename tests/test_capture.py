@@ -1,13 +1,13 @@
 from __future__ import annotations
 
 import sqlite3
-from collections.abc import Sequence
+import threading
 from unittest.mock import patch
 
 import pytest
 
 from midden.bot.deps import Repositories
-from midden.db.repositories import MessageRepository, MessageSource, PendingCapture
+from midden.db.repositories import MessageRepository, MessageSource
 from midden.pipeline.capture import capture_text, file_pending
 from midden.pipeline.projects import create_project, switch_project
 
@@ -154,7 +154,9 @@ def test_filing_held_captures_is_all_or_nothing(repositories: Repositories) -> N
     project = repositories.projects.create("target")
 
     with (
-        patch.object(MessageRepository, "add_many", side_effect=sqlite3.OperationalError("locked")),
+        patch.object(
+            MessageRepository, "file_pending", side_effect=sqlite3.OperationalError("locked")
+        ),
         pytest.raises(sqlite3.OperationalError),
     ):
         file_pending(repositories, ALPHA, project.id)
@@ -163,24 +165,25 @@ def test_filing_held_captures_is_all_or_nothing(repositories: Repositories) -> N
     assert repositories.messages.raw_log(project.id) == []
 
 
-def test_a_failure_midway_leaves_no_partial_messages(repositories: Repositories) -> None:
+def test_two_concurrent_filings_do_not_duplicate(repositories: Repositories) -> None:
     capture_text(repositories, ALPHA, "alpha", "одна")
     capture_text(repositories, ALPHA, "alpha", "вторая")
     project = repositories.projects.create("target")
-    original = MessageRepository.add_many
 
-    def explode_after_insert(
-        self: MessageRepository, project_id: int, items: Sequence[PendingCapture]
-    ) -> int:
-        original(self, project_id, items)
-        raise sqlite3.OperationalError("died after writing")
+    barrier = threading.Barrier(2)
+    filed: list[int] = []
 
-    with (
-        patch.object(MessageRepository, "add_many", explode_after_insert),
-        pytest.raises(sqlite3.OperationalError),
-    ):
-        file_pending(repositories, ALPHA, project.id)
+    def worker() -> None:
+        barrier.wait()
+        filed.append(file_pending(repositories, ALPHA, project.id))
 
-    filed = repositories.messages.raw_log(project.id)
-    assert len(filed) == 2
+    threads = [threading.Thread(target=worker) for _ in range(2)]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join()
+
+    log = repositories.messages.raw_log(project.id)
+    assert [message.text for message in log] == ["одна", "вторая"]
+    assert sorted(filed) == [0, 2]
     assert repositories.pending.list_for(ALPHA) == []

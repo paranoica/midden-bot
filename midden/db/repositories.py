@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import re
 import sqlite3
-from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from enum import StrEnum
@@ -307,15 +306,14 @@ class MessageRepository:
     ) -> Message:
         with self.database.transaction() as connection:
             cursor = connection.execute(
-                "INSERT INTO messages (project_id, author, author_id, ts, text, text_folded, "
-                "source, raw_audio_path) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                "INSERT INTO messages (project_id, author, author_id, ts, text, source, "
+                "raw_audio_path) VALUES (?, ?, ?, ?, ?, ?, ?)",
                 (
                     project_id,
                     author,
                     author_id,
                     ts or utc_now(),
                     text,
-                    text.casefold(),
                     source.value,
                     raw_audio_path,
                 ),
@@ -372,30 +370,31 @@ class MessageRepository:
         with self.database.transaction() as connection:
             connection.execute("UPDATE messages SET hidden = 1 WHERE id = ?", (message_id,))
 
-    def add_many(self, project_id: int, items: Sequence[PendingCapture]) -> int:
-        if not items:
-            return 0
-
+    def file_pending(self, project_id: int, user_id: int) -> int:
         with self.database.transaction() as connection:
-            for item in items:
+            held = connection.execute(
+                "SELECT * FROM pending_captures WHERE user_id = ? ORDER BY id", (user_id,)
+            ).fetchall()
+            if not held:
+                return 0
+
+            for row in held:
+                item = _pending(row)
                 connection.execute(
-                    "INSERT INTO messages (project_id, author, author_id, ts, text, "
-                    "text_folded, source, raw_audio_path) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                    "INSERT INTO messages (project_id, author, author_id, ts, text, source, "
+                    "raw_audio_path) VALUES (?, ?, ?, ?, ?, ?, ?)",
                     (
                         project_id,
                         item.author,
                         item.user_id,
                         item.ts,
                         item.text,
-                        item.text.casefold(),
                         item.source.value,
                         item.raw_audio_path,
                     ),
                 )
-            connection.execute(
-                "DELETE FROM pending_captures WHERE user_id = ?", (items[0].user_id,)
-            )
-        return len(items)
+            connection.execute("DELETE FROM pending_captures WHERE user_id = ?", (user_id,))
+        return len(held)
 
     def max_id(self, project_id: int) -> int:
         with self.database.connect() as connection:

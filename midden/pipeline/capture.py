@@ -51,8 +51,4 @@ def _current_project(repositories: Repositories, user_id: int) -> Project | None
 
 
 def file_pending(repositories: Repositories, user_id: int, project_id: int) -> int:
-    held = repositories.pending.list_for(user_id)
-    if not held:
-        return 0
-
-    return repositories.messages.add_many(project_id, held)
+    return repositories.messages.file_pending(project_id, user_id)
