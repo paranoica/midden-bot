@@ -1,32 +1,116 @@
-# ─────────────────────────────────────────────────────────────────────────────
-# Source of truth + history — COMMITTED (NOT ignored; no pattern below matches them):
-#   docs/  PLAN.md  genesis.tasks.json  AGENTS.md  CLAUDE.md  project-context/
-# A committed stale .map/ would lie to the next clone (the failure freshness-stamping
-# exists to prevent); a git-ignored genesis.tasks.json would lose the backlog. Keep the
-# split exact.
-# NOTE: .gitignore has NO inline/trailing comments — every pattern is alone on its line
-# (a trailing "# ..." becomes part of the pattern and silently breaks the ignore).
-# ─────────────────────────────────────────────────────────────────────────────
+# ── Common base — OS · editors · env · logs · temp ───────────────────────────
+# Vendored & curated from github/gitignore (Global/*) — CC0-1.0 (public domain).
+# Source: https://github.com/github/gitignore  ·  applies to ANY stack.
+# RULE: never add a lockfile here — lockfiles are COMMITTED for reproducible installs.
+# RULE: no trailing comments on a pattern line (a "# ..." becomes part of the pattern).
 
-# Derived / rebuildable / local — never commit (regenerated on demand):
-#   .map/      project map, rebuilt by tools/project-map/build.py
-#   .genesis/  genesis receipts, interview log, calibration snapshot
-#   .refiner/  prompt-refiner calibration
+# macOS
+.DS_Store
+.AppleDouble
+.LSOverride
+._*
+
+# Windows
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+$RECYCLE.BIN/
+
+# Linux
+*~
+.fuse_hidden*
+.directory
+.Trash-*
+
+# Editors / IDEs (keep shared VSCode config; ignore the rest)
+.idea/
+.vscode/*
+!.vscode/settings.json
+!.vscode/tasks.json
+!.vscode/launch.json
+!.vscode/extensions.json
+*.swp
+*.swo
+*.sublime-workspace
+
+# Environment / secrets — commit a .env.example, never real secrets
+.env
+.env.*
+!.env.example
+
+# Logs & temp
+*.log
+logs/
+*.tmp
+*.temp
+.cache/
+tmp/
+
+# ── Python ──────────────────────────────────────────────────────────────────
+# Vendored & curated from github/gitignore (Python.gitignore) — CC0-1.0.
+# NOTE: lockfiles (uv.lock, poetry.lock, Pipfile.lock) are COMMITTED for apps — not ignored.
+
+# Byte-compiled / optimized
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Distribution / packaging
+build/
+dist/
+wheels/
+*.egg-info/
+*.egg
+.eggs/
+
+# Virtual environments
+.venv/
+venv/
+env/
+ENV/
+
+# Test / coverage / type caches
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.tox/
+.nox/
+htmlcov/
+.coverage
+.coverage.*
+coverage.xml
+
+# Jupyter
+.ipynb_checkpoints/
+
+# ── bedrock — skill artifacts (derived / local; rebuilt on demand) ────────────
+# The "ours" half genesis merges in, ALWAYS LAST. The COMMITTED counterparts
+# (docs/, PLAN.md, genesis.tasks.json, AGENTS.md, CLAUDE.md, project-context/) are the
+# source of truth and are deliberately NOT listed here. No trailing comments on patterns.
+
+# project-map — rebuilt by tools/project-map/build.py
 .map/
+
+# genesis receipts / interview log / calibration — local
 .genesis/
+
+# prompt-refiner calibration — local
 .refiner/
 
-# code-review's own policy: commit suppressions.json + standards.md; ignore the rebuildable:
+# code-review — commit suppressions.json + standards.md; ignore the rebuildable
 .review/index.json
 .review/outcomes.jsonl
 
-# design-creator's own policy: ignore ONLY the heavy mockup iterations:
+# design-creator — ignore ONLY the heavy mockup iterations
 .design/mockups/
 
-# bedrock's OWN dev noise (this is NOT the template for seeded projects — genesis composes
-# their .gitignore from references/gitignore-templates/). Lockfiles are NEVER ignored here:
-# they must be committed for reproducible installs.
-__pycache__/
-*.py[cod]
-node_modules/
-.DS_Store
+
+# ── Midden — runtime data (never committed; the raw log is the asset, backed up separately) ──
+data/
+*.db
+*.db-wal
+*.db-shm
+prompts/out_*.txt
+audio/
+images/
+projects/
