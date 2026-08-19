@@ -10,6 +10,7 @@ from midden.bot.deps import Repositories
 from midden.config import Config
 from midden.llm.manual import ManualPending
 from midden.llm.registry import DriverRegistry
+from midden.pipeline.compaction import weeks_awaiting_compaction
 from midden.pipeline.summary import produce_summary
 
 
@@ -29,6 +30,10 @@ def build_router() -> Router:
         if project is None:
             await message.answer(texts.NO_CURRENT_PROJECT)
             return
+
+        pending_weeks = weeks_awaiting_compaction(repos, project)
+        if pending_weeks:
+            await message.answer(texts.COMPACTING.format(count=len(pending_weeks)))
 
         try:
             result = await produce_summary(repos, registry, project, requester_id=author_id)

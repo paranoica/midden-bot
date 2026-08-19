@@ -34,6 +34,10 @@ def build_router() -> Router:
             _background.add(task)
             task.add_done_callback(_background.discard)
 
+    @router.message(F.voice)
+    async def handle_voice(message: Message) -> None:
+        await message.answer(texts.VOICE_NOT_READY)
+
     @router.message(~F.text, ~F.voice)
     async def handle_unsupported(message: Message) -> None:
         await message.answer(texts.UNSUPPORTED_KIND)

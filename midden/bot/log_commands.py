@@ -53,7 +53,7 @@ def build_router() -> Router:
             message,
             render_log(recent, {}),
             filename=f"{project.name}-log.md",
-            caption=texts.EXPORT_READY.format(name=project.name, path="—"),
+            caption=texts.LOG_AS_FILE.format(name=project.name),
         )
 
     @router.message(Command("find"))
@@ -79,7 +79,7 @@ def build_router() -> Router:
             message,
             render_log(found, {}),
             filename=f"{project.name}-find.md",
-            caption=texts.EXPORT_READY.format(name=project.name, path="—"),
+            caption=texts.FIND_AS_FILE.format(name=project.name),
         )
 
     @router.message(Command("undo"))
