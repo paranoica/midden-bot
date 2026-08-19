@@ -10,6 +10,7 @@ from midden.llm.base import PromptKind, Tier
 from midden.llm.manual import CallContext
 from midden.llm.registry import DriverRegistry
 from midden.pipeline.compaction import compact_pending_weeks
+from midden.pipeline.terms import extract_pending_terms
 from midden.prompts.summary import build_summary_prompt
 
 
@@ -32,9 +33,12 @@ async def produce_summary(
     if repositories.messages.max_id(project.id) == 0:
         return SummaryResult(summary=None, empty=True)
 
+    lexicon = dict(terms) if terms is not None else repositories.terms.lexicon(project.id)
     written = await compact_pending_weeks(
-        repositories, registry, project, requester_id, now=now, terms=terms
+        repositories, registry, project, requester_id, now=now, terms=lexicon
     )
+    await extract_pending_terms(repositories, registry, project, requester_id)
+    lexicon = dict(terms) if terms is not None else repositories.terms.lexicon(project.id)
 
     compacts = repositories.compacts.for_project(project.id)
     tail_from = repositories.compacts.highest_covered_message(project.id)
@@ -47,7 +51,7 @@ async def produce_summary(
         compacts=[compact.body for compact in compacts],
         messages=messages,
         transcripts={},
-        terms=terms or {},
+        terms=lexicon,
         compact_ids=[compact.id for compact in compacts],
     )
     context = CallContext(

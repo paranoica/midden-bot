@@ -452,6 +452,23 @@ class ProjectTermRepository:
     def lexicon(self, project_id: int) -> dict[str, str]:
         return {term.term: term.meaning for term in self.for_project(project_id)}
 
+    def mark_extracted(self, compact_id: int, model: str, found: int) -> None:
+        with self.database.transaction() as connection:
+            connection.execute(
+                "INSERT INTO term_extractions (compact_id, created_at, model, found) "
+                "VALUES (?, ?, ?, ?) ON CONFLICT (compact_id) DO NOTHING",
+                (compact_id, utc_now(), model, found),
+            )
+
+    def extracted_compacts(self, project_id: int) -> set[int]:
+        with self.database.connect() as connection:
+            rows = connection.execute(
+                "SELECT e.compact_id FROM term_extractions e "
+                "JOIN compacts c ON c.id = e.compact_id WHERE c.project_id = ?",
+                (project_id,),
+            ).fetchall()
+        return {int(row["compact_id"]) for row in rows}
+
 
 class CompactRepository:
     def __init__(self, database: Database) -> None:

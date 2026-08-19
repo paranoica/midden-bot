@@ -3,6 +3,8 @@ from __future__ import annotations
 from midden.llm.base import PromptKind
 from midden.llm.prompt_meta import fingerprint, kind_of
 
+TERM_SEPARATOR = " :: "
+
 SUMMARY_SECTIONS = (
     "1. Суть",
     "2. Проблема и для кого",
@@ -35,6 +37,9 @@ class FakeLLM:
         if kind in (PromptKind.SUMMARY, PromptKind.VIEW):
             body = [f"## {section}\n[fake:{digest}] заглушка" for section in SUMMARY_SECTIONS]
             return "\n\n".join(body)
+
+        if kind is PromptKind.TERMS:
+            return f"прослойка{TERM_SEPARATOR}заглушка fake:{digest}"
 
         label = kind.value if kind is not None else "unknown"
         return f"[fake:{label}:{digest}] строк в промпте: {lines}"
