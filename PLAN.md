@@ -125,27 +125,27 @@
     - _verify (test):_ uv run pytest tests/test_prompt_harness.py -q
 
 ## S3
-- [ ] **T018** ISO-week compaction: compact prompt, writer, and freezing ← T009, T004
+- [x] **T018** ISO-week compaction: compact prompt, writer, and freezing ← T009, T004
     - _accept:_ WHEN a complete ISO week of a project is compacted THEN one compact SHALL be written recording the period, the message id range and frozen state
     - _accept:_ WHEN the compact prompt is built THEN it SHALL ask for decisions, forks, rejected options and open threads rather than a retelling
     - _accept:_ WHEN a compact already exists for a project and ISO week THEN no code path SHALL update, delete or regenerate it
     - _accept:_ WHEN the current incomplete ISO week is considered THEN it SHALL NOT be compacted
     - _accept:_ WHEN a compact is requested THEN the call SHALL declare the analytic tier
     - _verify (test):_ uv run pytest tests/test_compaction.py -q
-- [ ] **T019** Lazy compaction trigger and two-tier summary assembly ← T018, T010
+- [x] **T019** Lazy compaction trigger and two-tier summary assembly ← T018, T010
     - _accept:_ WHEN /sum is issued and complete ISO weeks lack compacts THEN those weeks SHALL be compacted oldest first before the summary is assembled
     - _accept:_ WHEN a summary is assembled THEN its input SHALL be every compact of the project plus only the messages written after the last compacted week
     - _accept:_ WHEN compaction of several weeks is triggered at once THEN the bot SHALL tell the user in Russian that it is working
     - _accept:_ WHEN a summary is stored THEN it SHALL record which compacts it was based on
     - _accept:_ WHEN lazy compaction runs THEN archived projects SHALL be skipped
     - _verify (test):_ uv run pytest tests/test_lazy_compaction.py -q
-- [ ] **T020** /gaps: contradictions and holes reported on their own ← T019
+- [x] **T020** /gaps: contradictions and holes reported on their own ← T019
     - _accept:_ WHEN a user issues /gaps THEN the bot SHALL report only contradictions, unresolved questions and unstated assumptions for the current project
     - _accept:_ WHEN a contradiction is reported THEN both sides SHALL be quoted with their dates and authors rather than paraphrased
     - _accept:_ WHEN no contradiction is found THEN the bot SHALL say so plainly and SHALL NOT invent one
     - _accept:_ WHEN /gaps runs THEN it SHALL reuse the two-tier assembled input rather than re-reading the whole raw log
     - _verify (test):_ uv run pytest tests/test_gaps.py -q
-- [ ] **T021** /diff: what changed between two summary versions ← T019
+- [x] **T021** /diff: what changed between two summary versions ← T019
     - _accept:_ WHEN a user issues /diff THEN the bot SHALL compare the two most recent summary versions of the current project section by section
     - _accept:_ WHEN fewer than two summary versions exist THEN the bot SHALL say so and SHALL NOT call the model
     - _accept:_ WHEN a section is unchanged THEN it SHALL be reported as unchanged rather than repeated in full

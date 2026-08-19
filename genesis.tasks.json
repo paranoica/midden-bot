@@ -664,7 +664,7 @@
       "id": "T018",
       "title": "ISO-week compaction: compact prompt, writer, and freezing",
       "sprint": "S3",
-      "status": "todo",
+      "status": "done",
       "dependencies": [
         "T009",
         "T004"
@@ -713,7 +713,7 @@
       "id": "T019",
       "title": "Lazy compaction trigger and two-tier summary assembly",
       "sprint": "S3",
-      "status": "todo",
+      "status": "done",
       "dependencies": [
         "T018",
         "T010"
@@ -755,7 +755,7 @@
       "id": "T020",
       "title": "/gaps: contradictions and holes reported on their own",
       "sprint": "S3",
-      "status": "todo",
+      "status": "done",
       "dependencies": [
         "T019"
       ],
@@ -794,7 +794,7 @@
       "id": "T021",
       "title": "/diff: what changed between two summary versions",
       "sprint": "S3",
-      "status": "todo",
+      "status": "done",
       "dependencies": [
         "T019"
       ],
