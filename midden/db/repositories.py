@@ -1,0 +1,274 @@
+from __future__ import annotations
+
+import sqlite3
+from dataclasses import dataclass
+from datetime import UTC, datetime
+from enum import StrEnum
+
+from midden.db.connection import Database
+
+
+class ProjectExistsError(RuntimeError):
+    pass
+
+
+class ProjectStatus(StrEnum):
+    ACTIVE = "active"
+    ARCHIVED = "archived"
+
+
+class MessageSource(StrEnum):
+    TEXT = "text"
+    VOICE = "voice"
+
+
+@dataclass(frozen=True, slots=True)
+class Project:
+    id: int
+    name: str
+    created_at: str
+    status: ProjectStatus
+
+
+@dataclass(frozen=True, slots=True)
+class Message:
+    id: int
+    project_id: int
+    author: str
+    author_id: int
+    ts: str
+    text: str
+    source: MessageSource
+    raw_audio_path: str | None
+    hidden: bool
+
+
+@dataclass(frozen=True, slots=True)
+class PendingCapture:
+    id: int
+    user_id: int
+    author: str
+    text: str
+    ts: str
+
+
+def utc_now() -> str:
+    return datetime.now(UTC).isoformat(timespec="seconds")
+
+
+def _project(row: sqlite3.Row) -> Project:
+    return Project(
+        id=int(row["id"]),
+        name=str(row["name"]),
+        created_at=str(row["created_at"]),
+        status=ProjectStatus(str(row["status"])),
+    )
+
+
+def _message(row: sqlite3.Row) -> Message:
+    audio = row["raw_audio_path"]
+    return Message(
+        id=int(row["id"]),
+        project_id=int(row["project_id"]),
+        author=str(row["author"]),
+        author_id=int(row["author_id"]),
+        ts=str(row["ts"]),
+        text=str(row["text"]),
+        source=MessageSource(str(row["source"])),
+        raw_audio_path=None if audio is None else str(audio),
+        hidden=bool(row["hidden"]),
+    )
+
+
+def _pending(row: sqlite3.Row) -> PendingCapture:
+    return PendingCapture(
+        id=int(row["id"]),
+        user_id=int(row["user_id"]),
+        author=str(row["author"]),
+        text=str(row["text"]),
+        ts=str(row["ts"]),
+    )
+
+
+class ProjectRepository:
+    def __init__(self, database: Database) -> None:
+        self.database = database
+
+    def create(self, name: str) -> Project:
+        folded = name.casefold()
+        with self.database.transaction() as connection:
+            existing = connection.execute(
+                "SELECT id FROM projects WHERE name_folded = ?", (folded,)
+            ).fetchone()
+            if existing is not None:
+                raise ProjectExistsError(name)
+            cursor = connection.execute(
+                "INSERT INTO projects (name, name_folded, created_at, status) VALUES (?, ?, ?, ?)",
+                (name, folded, utc_now(), ProjectStatus.ACTIVE.value),
+            )
+            row = connection.execute(
+                "SELECT * FROM projects WHERE id = ?", (cursor.lastrowid,)
+            ).fetchone()
+        return _project(row)
+
+    def get(self, project_id: int) -> Project | None:
+        with self.database.connect() as connection:
+            row = connection.execute(
+                "SELECT * FROM projects WHERE id = ?", (project_id,)
+            ).fetchone()
+        return None if row is None else _project(row)
+
+    def find_by_name(self, name: str) -> Project | None:
+        with self.database.connect() as connection:
+            row = connection.execute(
+                "SELECT * FROM projects WHERE name_folded = ?", (name.casefold(),)
+            ).fetchone()
+        return None if row is None else _project(row)
+
+    def list_active(self) -> list[Project]:
+        with self.database.connect() as connection:
+            rows = connection.execute(
+                "SELECT * FROM projects WHERE status = ? ORDER BY created_at, id",
+                (ProjectStatus.ACTIVE.value,),
+            ).fetchall()
+        return [_project(row) for row in rows]
+
+    def archive(self, project_id: int) -> None:
+        with self.database.transaction() as connection:
+            connection.execute(
+                "UPDATE projects SET status = ? WHERE id = ?",
+                (ProjectStatus.ARCHIVED.value, project_id),
+            )
+
+
+class MessageRepository:
+    def __init__(self, database: Database) -> None:
+        self.database = database
+
+    def add(
+        self,
+        project_id: int,
+        author: str,
+        author_id: int,
+        text: str,
+        ts: str | None = None,
+        source: MessageSource = MessageSource.TEXT,
+        raw_audio_path: str | None = None,
+    ) -> Message:
+        with self.database.transaction() as connection:
+            cursor = connection.execute(
+                "INSERT INTO messages (project_id, author, author_id, ts, text, source, "
+                "raw_audio_path) VALUES (?, ?, ?, ?, ?, ?, ?)",
+                (
+                    project_id,
+                    author,
+                    author_id,
+                    ts or utc_now(),
+                    text,
+                    source.value,
+                    raw_audio_path,
+                ),
+            )
+            row = connection.execute(
+                "SELECT * FROM messages WHERE id = ?", (cursor.lastrowid,)
+            ).fetchone()
+        return _message(row)
+
+    def raw_log(self, project_id: int, after_id: int = 0) -> list[Message]:
+        with self.database.connect() as connection:
+            rows = connection.execute(
+                "SELECT * FROM messages WHERE project_id = ? AND hidden = 0 AND id > ? ORDER BY id",
+                (project_id, after_id),
+            ).fetchall()
+        return [_message(row) for row in rows]
+
+    def recent(self, project_id: int, limit: int) -> list[Message]:
+        with self.database.connect() as connection:
+            rows = connection.execute(
+                "SELECT * FROM messages WHERE project_id = ? AND hidden = 0 "
+                "ORDER BY id DESC LIMIT ?",
+                (project_id, limit),
+            ).fetchall()
+        return [_message(row) for row in reversed(rows)]
+
+    def search(self, project_id: int, needle: str) -> list[Message]:
+        with self.database.connect() as connection:
+            rows = connection.execute(
+                "SELECT * FROM messages WHERE project_id = ? AND hidden = 0 "
+                "AND lower(text) LIKE ? ORDER BY id",
+                (project_id, f"%{needle.casefold()}%"),
+            ).fetchall()
+        return [_message(row) for row in rows]
+
+    def last_by_author(self, project_id: int, author_id: int) -> Message | None:
+        with self.database.connect() as connection:
+            row = connection.execute(
+                "SELECT * FROM messages WHERE project_id = ? AND author_id = ? AND hidden = 0 "
+                "ORDER BY id DESC LIMIT 1",
+                (project_id, author_id),
+            ).fetchone()
+        return None if row is None else _message(row)
+
+    def hide(self, message_id: int) -> None:
+        with self.database.transaction() as connection:
+            connection.execute("UPDATE messages SET hidden = 1 WHERE id = ?", (message_id,))
+
+    def max_id(self, project_id: int) -> int:
+        with self.database.connect() as connection:
+            row = connection.execute(
+                "SELECT COALESCE(MAX(id), 0) AS top FROM messages WHERE project_id = ?",
+                (project_id,),
+            ).fetchone()
+        return int(row["top"])
+
+
+class CurrentProjectRepository:
+    def __init__(self, database: Database) -> None:
+        self.database = database
+
+    def get(self, user_id: int) -> int | None:
+        with self.database.connect() as connection:
+            row = connection.execute(
+                "SELECT project_id FROM current_projects WHERE user_id = ?", (user_id,)
+            ).fetchone()
+        return None if row is None else int(row["project_id"])
+
+    def set(self, user_id: int, project_id: int) -> None:
+        with self.database.transaction() as connection:
+            connection.execute(
+                "INSERT INTO current_projects (user_id, project_id, updated_at) VALUES (?, ?, ?) "
+                "ON CONFLICT (user_id) DO UPDATE SET project_id = excluded.project_id, "
+                "updated_at = excluded.updated_at",
+                (user_id, project_id, utc_now()),
+            )
+
+    def clear_for_project(self, project_id: int) -> None:
+        with self.database.transaction() as connection:
+            connection.execute("DELETE FROM current_projects WHERE project_id = ?", (project_id,))
+
+
+class PendingCaptureRepository:
+    def __init__(self, database: Database) -> None:
+        self.database = database
+
+    def add(self, user_id: int, author: str, text: str, ts: str | None = None) -> PendingCapture:
+        with self.database.transaction() as connection:
+            cursor = connection.execute(
+                "INSERT INTO pending_captures (user_id, author, text, ts) VALUES (?, ?, ?, ?)",
+                (user_id, author, text, ts or utc_now()),
+            )
+            row = connection.execute(
+                "SELECT * FROM pending_captures WHERE id = ?", (cursor.lastrowid,)
+            ).fetchone()
+        return _pending(row)
+
+    def list_for(self, user_id: int) -> list[PendingCapture]:
+        with self.database.connect() as connection:
+            rows = connection.execute(
+                "SELECT * FROM pending_captures WHERE user_id = ? ORDER BY id", (user_id,)
+            ).fetchall()
+        return [_pending(row) for row in rows]
+
+    def clear_for(self, user_id: int) -> None:
+        with self.database.transaction() as connection:
+            connection.execute("DELETE FROM pending_captures WHERE user_id = ?", (user_id,))
