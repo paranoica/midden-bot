@@ -1,0 +1,63 @@
+from __future__ import annotations
+
+from collections.abc import Mapping
+from dataclasses import dataclass
+from datetime import datetime
+
+from midden.bot.deps import Repositories
+from midden.db.repositories import Project
+from midden.llm.base import PromptKind, Tier
+from midden.llm.manual import CallContext
+from midden.llm.registry import DriverRegistry
+from midden.pipeline.compaction import compact_pending_weeks
+from midden.pipeline.terms import extract_pending_terms
+from midden.prompts.views import View, build_view_prompt
+
+
+@dataclass(frozen=True, slots=True)
+class ViewResult:
+    body: str | None
+    empty: bool
+
+
+async def produce_view(
+    repositories: Repositories,
+    registry: DriverRegistry,
+    project: Project,
+    view: View,
+    requester_id: int,
+    terms: Mapping[str, str] | None = None,
+    now: datetime | None = None,
+) -> ViewResult:
+    if repositories.messages.max_id(project.id) == 0:
+        return ViewResult(body=None, empty=True)
+
+    lexicon = dict(terms) if terms is not None else repositories.terms.lexicon(project.id)
+    await compact_pending_weeks(
+        repositories, registry, project, requester_id, now=now, terms=lexicon
+    )
+    await extract_pending_terms(repositories, registry, project, requester_id)
+    if terms is None:
+        lexicon = repositories.terms.lexicon(project.id)
+
+    compacts = repositories.compacts.for_project(project.id)
+    tail_from = repositories.compacts.highest_covered_message(project.id)
+    messages = repositories.messages.raw_log(project.id, after_id=tail_from)
+
+    prompt, pin = build_view_prompt(
+        view=view,
+        project=project,
+        compacts=[compact.body for compact in compacts],
+        messages=messages,
+        transcripts={},
+        terms=lexicon,
+        compact_ids=[compact.id for compact in compacts],
+    )
+    context = CallContext(
+        requester_id=requester_id,
+        kind=PromptKind.VIEW,
+        project_id=project.id,
+        pin=pin,
+    )
+    driver = registry.for_tier(Tier.ANALYTIC, context)
+    return ViewResult(body=await driver.complete(prompt), empty=False)
