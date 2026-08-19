@@ -1,20 +1,12 @@
 {
   "receipt_version": 1,
-  "receipt_id": "f4ff74f7099e",
-  "findings_sha256": "d7b380b15995b43e0b92fb4498a43ad0031fe697c66457495ccdf1aadbb043da",
+  "receipt_id": "da9d9cbf2c31",
+  "findings_sha256": "3edacaa7effe33912a42d76ec1a5b266ad4336c5cfd4129f80fb9c61fcd13aea",
   "files": {
-    "midden/export/markdown.py": "99aa511677f3f23ef3cbf323bd369eab078cd926243069e2fb81cf3349bd859f",
-    "midden/pipeline/links.py": "b2df54e2422cb4a39dde80947dc1d6a2ae62ede500fd3381185a68d9d985a479",
-    "midden/bot/middleware.py": "076d53b84328d40781b1b6ccf5d5661a4c52cb5f156fed3ba90b4b88f7891533",
-    "midden/pipeline/capture.py": "4843536fdd5a159a48964e81c7e4ce056f6320bde596be569d43d81e62432cb5",
-    "midden/bot/capture.py": "035757fba89b7f27bf1c2733b9dcadeaa4682eb8f4b0987e6719d5ea3b0a92bd",
-    "Dockerfile": "3cd39b768d4a6e36a9f804b191b746fc1de52ffc6cf7605745e909fc179880c8",
-    ".github/workflows/ci.yml": "ee2d13cd0b3a373f43a54546e0557cf54b035ea8061f85dd00ca394116cc4da6",
-    "midden/pipeline/log_commands.py": "eaf56d1be9cd2819b67638df789230bafe9600c1c887f46ade97baebd9f2411a",
-    "midden/config.py": "fdd5ee5eae7fe2382e9fa0a307e080b670a65f6e6a0c7b9fe98e4d24bf9ceda1",
-    "midden/pipeline/rerun.py": "766f7f8b8251451fb4190a1350302b7d272ab8832b878c72cdce99ba61b1e31c"
+    "midden/bot/log_commands.py": "19b52ea6a3e83cbdf06155c568f86587b5778b4b41c71ef0bbb38fb11063dc17",
+    "midden/db/repositories.py": "7b62bdce750c324b210a21122080c818ad97be92c0f3267f4afcafc663f351b8"
   },
   "summary": {
-    "VERIFIED": 10
+    "VERIFIED": 2
   }
 }
