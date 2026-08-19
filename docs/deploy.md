@@ -97,8 +97,30 @@ Or, running outside Docker, `tools/backup.sh [dest]` — it uses SQLite's own `.
 only safe way to copy a live WAL database (a plain `cp` can catch a torn write), keeps 30 days and
 also archives the export bundles.
 
-Voice audio is deliberately excluded from the backup: retention is still an open decision
-(`decision:audio-retention`).
+Voice audio is deliberately excluded from the backup, and there is normally none to exclude: the file
+is deleted the moment its transcript is stored (`decision:audio-retention`). Only recordings whose
+transcription failed sit on disk, waiting to be retried.
+
+## Speech-to-text
+
+Transcription runs on this host, with no key and no third party (`decision:transcription-provider`).
+Set `MIDDEN_TRANSCRIBER=local` and fetch the model **before** starting the bot — a message must never
+wait on a 1.6 GB download:
+
+```bash
+uv run python -c "
+from faster_whisper.utils import download_model
+print(download_model('large-v3-turbo', output_dir='models/large-v3-turbo'))
+"
+```
+
+`large-v3-turbo` resolves to the community conversion `mobiuslabsgmbh/faster-whisper-large-v3-turbo`
+on Hugging Face — a third-party repository, not an OpenAI or Systran one. Nothing pins its revision, so
+the honest statement is that this trusts that account; fetch it once, keep the directory, and do not
+re-download on every deploy. Point `MIDDEN_WHISPER_ROOT` at the directory that holds it. The model is loaded lazily on the first
+voice message and then stays resident: expect the process to grow by roughly a gigabyte and to stay
+there. On four cores a minute of speech takes some fifteen seconds, which nobody waits for — the
+message is already in the raw log before transcription starts.
 
 ## What is still undecided
 

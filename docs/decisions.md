@@ -276,10 +276,14 @@
 - **Decision:** A voice Message is inserted immediately with `source = 'voice'` and its audio path, and
   its text left empty. Transcription runs afterwards and stores a Transcript row keyed to that Message.
   The shared Message renderer substitutes the Transcript wherever it exists, so every prompt, command
-  and Export bundle sees a voice Message exactly as it would see a typed one.
-- **Consequences:** Re-transcribing with a better model later is a Derivative rebuild, not history
-  rewriting — which is also what makes keeping the audio worth its disk. A Message with neither text nor
-  Transcript renders as an explicit "not transcribed yet" marker rather than as an empty line.
+  and Export bundle reads a voice Message as fully as a typed one — but never silently as the same
+  thing: rendered Transcript text carries a marker saying it was recognised from speech, because a
+  Contradiction is reported by quoting both sides verbatim and a recognition error quoted that way puts
+  words a person never said into their mouth, with a date and an author attached.
+- **Consequences:** A Message with neither text nor Transcript renders as an explicit "not transcribed
+  yet" marker rather than as an empty line. Because the marker travels with the text, an analytic prompt
+  can weigh a spoken claim slightly lower than a typed one instead of treating a mis-heard word as
+  evidence.
 
 <!-- @anchor decision:undo-window refs:term:undo-window,term:hidden,term:compact,term:message -->
 ### D-026 — `/undo` is confined to the messages written since the last Compact
@@ -455,3 +459,37 @@
   privacy a selection criterion; and it spends most of its output budget on reasoning before writing,
   so the output ceiling must stay far above the visible answer or a call returns nothing at all.
   Reversing the choice is changing the base URL and the two model identifiers.
+
+<!-- @anchor decision:transcription-provider refs:term:transcriber,term:transcript,term:llm-driver,term:message -->
+### D-039 — Speech-to-text runs locally on the host, on a Whisper model, with no key and no third party
+- **Context:** The Transcriber seam (`decision:transcription-seam`) left the implementation open between
+  a local model and a hosted transcription API. The host turned out to have four cores and 7.6 GB of
+  memory against a bot that uses 150 MB, so the constraint that would have forced a hosted API — a box
+  too small to run a model — does not exist here.
+- **Decision:** Transcription runs in-process on the host through `faster-whisper` on CPU with int8
+  quantisation, selected by its own environment variable exactly as the seam requires, with a Fake
+  implementation for tests. The model file is fetched at deploy time and loaded with local files only,
+  so no request ever waits on a download, and the work runs off the event loop so long polling is never
+  blocked. No transcription key exists and no audio leaves the host.
+- **Consequences:** Adding speech-to-text costs a heavy dependency and a model file of about 1.6 GB, and
+  raises resident memory while a model is loaded — all affordable on this host and none of it touching
+  the LLM driver, which stays one method. Because a hosted API was not chosen, adding a third provider
+  relationship was avoided; reversing that is implementing a second Transcriber, not rewriting callers.
+
+<!-- @anchor decision:audio-retention refs:term:transcript,term:derivative,term:message,term:raw-log -->
+### D-040 — The audio file is deleted once its Transcript is stored
+- **Context:** `decision:transcript-as-derivative` treats a Transcript as a regenerable Derivative,
+  which argues for keeping the audio; against it stands raw voice of three people accumulating on a
+  rented host that the group does not own. Disk was not the deciding factor — a year of voice costs
+  under two gigabytes against 131 free.
+- **Decision:** After a Transcript is stored successfully the audio file is deleted. The Message's audio
+  path is left exactly as written, because the Raw log is append-only and the path records what was
+  captured rather than pointing at something that must still exist; the presence of a Transcript is what
+  says the audio is gone. A failed transcription keeps its audio, which is what makes a retry possible,
+  so a Message with an audio path and no Transcript is precisely the retry queue. Backups therefore
+  contain no audio, and the backup procedure states so.
+- **Consequences:** A stored Transcript is final: re-transcribing that Message with a better model later
+  is impossible, so the model chosen is the best the host can run rather than the fastest. The Raw log is
+  untouched — deleting audio removes a Derivative's input, never a Message, and needs no migration. This
+  narrows the regeneration half of `decision:transcript-as-derivative` to the window before the
+  Transcript exists.

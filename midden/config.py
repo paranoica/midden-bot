@@ -24,6 +24,9 @@ ENV_PROXY = "MIDDEN_PROXY"
 ENV_API_KEY = "MIDDEN_API_KEY"
 ENV_API_BASE_URL = "MIDDEN_API_BASE_URL"
 ENV_MAX_TOKENS = "MIDDEN_MAX_TOKENS"
+ENV_TRANSCRIBER = "MIDDEN_TRANSCRIBER"
+ENV_WHISPER_MODEL = "MIDDEN_WHISPER_MODEL"
+ENV_WHISPER_ROOT = "MIDDEN_WHISPER_ROOT"
 
 REQUIRED_VARS: tuple[str, ...] = (ENV_BOT_TOKEN, ENV_AUTHORS)
 OPTIONAL_VARS: tuple[str, ...] = (
@@ -41,6 +44,9 @@ OPTIONAL_VARS: tuple[str, ...] = (
     ENV_API_KEY,
     ENV_API_BASE_URL,
     ENV_MAX_TOKENS,
+    ENV_TRANSCRIBER,
+    ENV_WHISPER_MODEL,
+    ENV_WHISPER_ROOT,
 )
 KNOWN_VARS: tuple[str, ...] = REQUIRED_VARS + OPTIONAL_VARS
 
@@ -51,10 +57,17 @@ DEFAULT_FIXTURES_DIR = Path("fixtures")
 DEFAULT_EXPORT_DIR = Path("projects")
 DEFAULT_API_BASE_URL = "https://api.anthropic.com"
 DEFAULT_MAX_TOKENS = 32000
+DEFAULT_WHISPER_MODEL = "large-v3-turbo"
+DEFAULT_WHISPER_ROOT = Path("models")
 
 
 class ConfigError(RuntimeError):
     pass
+
+
+class TranscriberKind(StrEnum):
+    FAKE = "fake"
+    LOCAL = "local"
 
 
 class DriverKind(StrEnum):
@@ -77,6 +90,9 @@ class Config:
     api_key: str | None = field(repr=False)
     api_base_url: str
     max_tokens: int
+    transcriber: TranscriberKind
+    whisper_model: str
+    whisper_root: Path
     db_path: Path
     prompts_dir: Path
     audio_dir: Path
@@ -133,6 +149,14 @@ def _parse_driver(raw: str) -> DriverKind:
         raise ConfigError(f"{ENV_LLM_DRIVER} must be one of: {allowed}") from error
 
 
+def _parse_transcriber(raw: str) -> TranscriberKind:
+    try:
+        return TranscriberKind(raw.strip().lower())
+    except ValueError as error:
+        allowed = ", ".join(kind.value for kind in TranscriberKind)
+        raise ConfigError(f"{ENV_TRANSCRIBER} must be one of: {allowed}") from error
+
+
 def _parse_operator(raw: str, authors: Mapping[int, str]) -> int:
     if not raw.strip():
         return next(iter(authors))
@@ -187,6 +211,9 @@ def load_config(env: Mapping[str, str] | None = None) -> Config:
         api_key=_optional(env, ENV_API_KEY),
         api_base_url=_optional(env, ENV_API_BASE_URL) or DEFAULT_API_BASE_URL,
         max_tokens=_max_tokens(env),
+        transcriber=_parse_transcriber(env.get(ENV_TRANSCRIBER, TranscriberKind.FAKE.value)),
+        whisper_model=_optional(env, ENV_WHISPER_MODEL) or DEFAULT_WHISPER_MODEL,
+        whisper_root=_path(env, ENV_WHISPER_ROOT, DEFAULT_WHISPER_ROOT),
         db_path=_path(env, ENV_DB_PATH, DEFAULT_DB_PATH),
         prompts_dir=_path(env, ENV_PROMPTS_DIR, DEFAULT_PROMPTS_DIR),
         audio_dir=_path(env, ENV_AUDIO_DIR, DEFAULT_AUDIO_DIR),

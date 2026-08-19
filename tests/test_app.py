@@ -18,6 +18,7 @@ def test_dispatcher_registers_routers_and_shared_dependencies(tmp_path: Path) ->
 
     assert dispatcher["repos"] is not None
     assert dispatcher["registry"] is not None
+    assert dispatcher["transcriber"] is not None
     assert {router.name for router in dispatcher.sub_routers} == {
         "projects",
         "summary",
@@ -28,6 +29,7 @@ def test_dispatcher_registers_routers_and_shared_dependencies(tmp_path: Path) ->
         "views",
         "research",
         "paste",
+        "voice",
         "capture",
     }
     assert dispatcher["config"] is CONFIG

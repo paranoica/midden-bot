@@ -54,7 +54,7 @@ async def compact_week(
         period_start=pending.week.start,
         period_end=pending.week.end,
         messages=pending.messages,
-        transcripts={},
+        transcripts=repositories.transcripts.for_project(project.id),
         terms=terms or {},
     )
     context = CallContext(

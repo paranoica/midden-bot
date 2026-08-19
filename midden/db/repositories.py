@@ -45,6 +45,14 @@ class Message:
 
 
 @dataclass(frozen=True, slots=True)
+class Transcript:
+    message_id: int
+    text: str
+    model: str
+    created_at: str
+
+
+@dataclass(frozen=True, slots=True)
 class LinkPreview:
     id: int
     message_id: int
@@ -163,6 +171,15 @@ def _message(row: sqlite3.Row) -> Message:
         source=MessageSource(str(row["source"])),
         raw_audio_path=None if audio is None else str(audio),
         hidden=bool(row["hidden"]),
+    )
+
+
+def _transcript(row: sqlite3.Row) -> Transcript:
+    return Transcript(
+        message_id=int(row["message_id"]),
+        text=str(row["text"]),
+        model=str(row["model"]),
+        created_at=str(row["created_at"]),
     )
 
 
@@ -459,6 +476,49 @@ class CurrentProjectRepository:
     def clear_for_project(self, project_id: int) -> None:
         with self.database.transaction() as connection:
             connection.execute("DELETE FROM current_projects WHERE project_id = ?", (project_id,))
+
+
+class TranscriptRepository:
+    def __init__(self, database: Database) -> None:
+        self.database = database
+
+    def add(self, message_id: int, text: str, model: str) -> Transcript:
+        with self.database.transaction() as connection:
+            connection.execute(
+                "INSERT INTO transcripts (message_id, text, model, created_at) VALUES (?, ?, ?, ?) "
+                "ON CONFLICT (message_id) DO NOTHING",
+                (message_id, text, model, utc_now()),
+            )
+            row = connection.execute(
+                "SELECT * FROM transcripts WHERE message_id = ?", (message_id,)
+            ).fetchone()
+        return _transcript(row)
+
+    def get(self, message_id: int) -> Transcript | None:
+        with self.database.connect() as connection:
+            row = connection.execute(
+                "SELECT * FROM transcripts WHERE message_id = ?", (message_id,)
+            ).fetchone()
+        return _transcript(row) if row is not None else None
+
+    def for_project(self, project_id: int) -> dict[int, str]:
+        with self.database.connect() as connection:
+            rows = connection.execute(
+                "SELECT t.* FROM transcripts t JOIN messages m ON m.id = t.message_id "
+                "WHERE m.project_id = ? ORDER BY t.message_id",
+                (project_id,),
+            ).fetchall()
+        return {int(row["message_id"]): str(row["text"]) for row in rows}
+
+    def awaiting(self, limit: int = 20) -> list[Message]:
+        with self.database.connect() as connection:
+            rows = connection.execute(
+                "SELECT m.* FROM messages m LEFT JOIN transcripts t ON t.message_id = m.id "
+                "WHERE m.source = ? AND m.raw_audio_path IS NOT NULL AND t.message_id IS NULL "
+                "ORDER BY m.id LIMIT ?",
+                (MessageSource.VOICE.value, limit),
+            ).fetchall()
+        return [_message(row) for row in rows]
 
 
 class LinkPreviewRepository:

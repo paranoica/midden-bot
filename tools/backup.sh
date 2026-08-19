@@ -33,7 +33,9 @@ if [ -d "$EXPORTS" ]; then
   tar -czf "$DEST/exports-$STAMP.tar.gz" "$EXPORTS"
 fi
 
-# Voice audio is deliberately NOT included: retention is still an open decision.
+# Voice audio is deliberately NOT included, and there is normally none to include: an audio file is
+# deleted as soon as its transcript is stored (decision:audio-retention). What survives on disk is
+# the queue of recordings whose transcription failed, and those are retried, not archived.
 find "$DEST" -name 'midden-*.db' -mtime +30 -delete
 find "$DEST" -name 'exports-*.tar.gz' -mtime +30 -delete
 

@@ -8,6 +8,7 @@ from aiogram.types import CallbackQuery, InlineKeyboardButton, InlineKeyboardMar
 
 from midden.bot import texts
 from midden.bot.deps import Repositories
+from midden.config import Config
 from midden.pipeline.projects import (
     InvalidProjectNameError,
     ProjectNameTakenError,
@@ -18,6 +19,8 @@ from midden.pipeline.projects import (
     switch_project,
     unarchive_by_name,
 )
+from midden.pipeline.transcribe import transcribe_pending
+from midden.transcribe.base import Transcriber
 
 CALLBACK_PREFIX = "use:"
 
@@ -51,7 +54,12 @@ def build_router() -> Router:
 
     @router.message(Command("new"))
     async def handle_new(
-        message: Message, command: CommandObject, author_id: int, repos: Repositories
+        message: Message,
+        command: CommandObject,
+        author_id: int,
+        repos: Repositories,
+        transcriber: Transcriber,
+        config: Config,
     ) -> None:
         name = (command.args or "").strip()
         if not name:
@@ -71,10 +79,17 @@ def build_router() -> Router:
         if result.filed:
             created = f"{created}\n{texts.PENDING_FILED.format(count=result.filed)}"
         await message.answer(created)
+        if result.filed:
+            await transcribe_pending(repos, transcriber, config.audio_dir)
 
     @router.message(Command("use"))
     async def handle_use(
-        message: Message, command: CommandObject, author_id: int, repos: Repositories
+        message: Message,
+        command: CommandObject,
+        author_id: int,
+        repos: Repositories,
+        transcriber: Transcriber,
+        config: Config,
     ) -> None:
         name = (command.args or "").strip()
         if name:
@@ -84,6 +99,8 @@ def build_router() -> Router:
                 await message.answer(texts.PROJECT_NOT_FOUND.format(name=name))
                 return
             await message.answer(_switched_text(result.project.name, result.filed))
+            if result.filed:
+                await transcribe_pending(repos, transcriber, config.audio_dir)
             return
 
         current_id = repos.current.get(author_id)
@@ -118,7 +135,13 @@ def build_router() -> Router:
         await message.answer(texts.PROJECT_UNARCHIVED.format(name=result.project.name))
 
     @router.callback_query(F.data.startswith(CALLBACK_PREFIX))
-    async def handle_pick(query: CallbackQuery, author_id: int, repos: Repositories) -> None:
+    async def handle_pick(
+        query: CallbackQuery,
+        author_id: int,
+        repos: Repositories,
+        transcriber: Transcriber,
+        config: Config,
+    ) -> None:
         raw = (query.data or "").removeprefix(CALLBACK_PREFIX)
         try:
             result = await asyncio.to_thread(switch_project, repos, author_id, int(raw))
@@ -128,6 +151,8 @@ def build_router() -> Router:
 
         if isinstance(query.message, Message):
             await query.message.answer(_switched_text(result.project.name, result.filed))
+        if result.filed:
+            await transcribe_pending(repos, transcriber, config.audio_dir)
         await query.answer()
 
     @router.message(Command("archive"))

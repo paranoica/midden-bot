@@ -1,12 +1,15 @@
 {
   "receipt_version": 1,
-  "receipt_id": "6cb728e78944",
-  "findings_sha256": "64b0f25773be46da133b5e325facaf874bc7452e1533d67ea812ae3ddac64bed",
+  "receipt_id": "4ce444a36c1a",
+  "findings_sha256": "32267b39d829162454c6f7c582bdcc1364030b0d87bdd7876545614d101eb49d",
   "files": {
-    "midden/llm/provider.py": "ba167ce7573c46512aa4344c89c6d5bce3104e81d567fb4951d020991f069025",
-    "midden/config.py": "45c3df8920eaf02821f45c1d26643c8524799b9bac77bf1802c76f0b03fef661"
+    "midden/transcribe/local.py": "eff65fc317fba3eeed4e1c7e05aa79d34e54fc300fe37459ff63f77951672eb5",
+    "midden/bot/voice.py": "e8f5f913ac31ea9b16100559bf730025e45b66633dcc8f1ae28eaafbaca4a344",
+    "midden/config.py": "a448a44e36c586f8b9aef03c37c1612cb4c8762cbbdee8fd8b8c248948b66ab0"
   },
   "summary": {
-    "VERIFIED": 6
+    "CUT_NO_QUOTE": 3,
+    "VERIFIED": 2,
+    "RELOCATE": 1
   }
 }

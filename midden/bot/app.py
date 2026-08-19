@@ -14,12 +14,14 @@ from midden.bot import (
     research,
     summary,
     views,
+    voice,
 )
 from midden.bot.deps import Repositories
 from midden.bot.middleware import WhitelistMiddleware
 from midden.config import Config
 from midden.db.connection import Database
 from midden.llm.registry import DriverRegistry
+from midden.transcribe.registry import build_transcriber
 
 ROUTER_FACTORIES = (
     projects.build_router,
@@ -31,6 +33,7 @@ ROUTER_FACTORIES = (
     views.build_router,
     research.build_router,
     paste.build_router,
+    voice.build_router,
     capture.build_router,
 )
 
@@ -41,6 +44,7 @@ def build_dispatcher(config: Config, database: Database) -> Dispatcher:
     dispatcher["repos"] = repositories
     dispatcher["registry"] = DriverRegistry(config, repositories.manual)
     dispatcher["config"] = config
+    dispatcher["transcriber"] = build_transcriber(config)
     dispatcher.update.outer_middleware(WhitelistMiddleware(config))
     for factory in ROUTER_FACTORIES:
         dispatcher.include_router(factory())

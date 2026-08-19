@@ -5,13 +5,14 @@ from collections.abc import Mapping, Sequence
 from midden.db.repositories import Message, MessageSource
 
 NOT_TRANSCRIBED = "[голосовое, ещё не расшифровано]"
+TRANSCRIBED = "[расшифровка голосового]"
 EMPTY_LOG = "[записей нет]"
 
 
 def message_text(message: Message, transcripts: Mapping[int, str]) -> str:
     transcript = transcripts.get(message.id)
     if transcript:
-        return transcript
+        return f"{TRANSCRIBED} {transcript}"
     if message.text:
         return message.text
     if message.source is MessageSource.VOICE:

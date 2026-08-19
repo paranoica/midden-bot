@@ -189,7 +189,7 @@
     - _accept:_ WHEN a provider call fails or is rate limited THEN the failure SHALL be surfaced in Russian to the user and SHALL NOT corrupt or partially write any derivative
     - _accept:_ WHEN the analytic and cheap tiers are configured to different models THEN each call site SHALL reach the model of its declared tier
     - _verify (test):_ uv run pytest tests/test_provider_driver.py -q
-- [ ] **T028** Voice capture: transcription into the raw log ← T006, T027
+- [x] **T028** Voice capture: transcription into the raw log ← T006, T027
     - _accept:_ WHEN a whitelisted user sends a voice message THEN the audio SHALL be stored and the message row SHALL be inserted immediately with source voice, an audio path and empty text, before any transcription runs
     - _accept:_ WHEN transcription completes THEN the result SHALL be stored as a transcript row keyed to that message and the message row SHALL NOT be updated
     - _accept:_ WHEN a transcript exists THEN every prompt, command and export SHALL render the message exactly as it would render a typed one

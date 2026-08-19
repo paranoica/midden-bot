@@ -20,7 +20,7 @@ class ExportResult:
 
 def export_project(repositories: Repositories, project: Project, directory: Path) -> ExportResult:
     messages = repositories.messages.raw_log(project.id)
-    transcripts: dict[int, str] = {}
+    transcripts = repositories.transcripts.for_project(project.id)
     links = repositories.links.for_project(project.id)
     terms = repositories.terms.lexicon(project.id)
     versions = repositories.summaries.latest(project.id)

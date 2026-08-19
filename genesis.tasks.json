@@ -72,7 +72,7 @@
         "decision:pinned-prompt-input": "9bc71b1a883439be",
         "decision:raw-log-immutable": "469da03af0235183",
         "decision:sqlite-single-file": "dffe091e73a72d3e",
-        "decision:transcript-as-derivative": "e8dc6daa9f55c24f",
+        "decision:transcript-as-derivative": "ad0d81eb86d17d1b",
         "decision:voice-deferred": "963cc80ffc471af7",
         "term:capture": "684b3877e8815451",
         "term:current-project": "dbd3a53448316f4f",
@@ -112,7 +112,10 @@
         "midden/db/migrate.py",
         "tests/test_migrations.py"
       ],
-      "effort": "M"
+      "effort": "M",
+      "notes": [
+        "re-confirmed after the transcript decisions"
+      ]
     },
     {
       "id": "T004",
@@ -312,7 +315,7 @@
         "decision:model-tiering": "f641405d3c3bfb0e",
         "decision:pinned-prompt-input": "9bc71b1a883439be",
         "decision:project-terms-feed-prompts": "90c369ff53a6ffbd",
-        "decision:transcript-as-derivative": "e8dc6daa9f55c24f",
+        "decision:transcript-as-derivative": "ad0d81eb86d17d1b",
         "term:author": "3d86b63da20dc3a3",
         "term:capture": "684b3877e8815451",
         "term:compact": "7e3549da1b15fcec",
@@ -356,7 +359,10 @@
         "midden/prompts/preamble.py",
         "midden/prompts/pin.py"
       ],
-      "effort": "M"
+      "effort": "M",
+      "notes": [
+        "re-confirmed after the transcript decisions"
+      ]
     },
     {
       "id": "T010",
@@ -631,7 +637,7 @@
       "spec_refs": {
         "decision:contradiction-first": "ee7b458f5ddc7efa",
         "decision:fixture-recording": "a9325c0ba4d7e5fd",
-        "decision:llm-provider": "8817c58a037e78fd",
+        "decision:llm-provider": "1e37a6495bba73c4",
         "decision:synthetic-corpus-testing": "f4067bba05e85d7c",
         "term:compact": "7e3549da1b15fcec",
         "term:contradiction": "331220da426b0c40",
@@ -640,6 +646,7 @@
         "term:llm-driver": "5f882bb206344096",
         "term:manual-driver": "4e188a30bee5f10a",
         "term:model-tier": "5933b750e9683c2b",
+        "term:summary": "9b5cfeab77af5164",
         "term:summary-schema": "49beff8ae0b0b836",
         "term:synthetic-corpus": "ee68be2091d56681"
       },
@@ -660,7 +667,8 @@
       ],
       "effort": "M",
       "notes": [
-        "harness scored deepseek, opus and sonnet on one corpus; that comparison is what resolved decision:llm-provider"
+        "harness scored deepseek, opus and sonnet on one corpus; that comparison is what resolved decision:llm-provider",
+        "re-confirmed after the transcript decisions"
       ]
     },
     {
@@ -836,7 +844,7 @@
         "decision:authorship-in-prompt": "8b86ba7c5e2a01bc",
         "decision:markdown-export-durability": "fb59b11803c54a0c",
         "decision:project-terms-feed-prompts": "90c369ff53a6ffbd",
-        "decision:transcript-as-derivative": "e8dc6daa9f55c24f",
+        "decision:transcript-as-derivative": "ad0d81eb86d17d1b",
         "term:author": "3d86b63da20dc3a3",
         "term:capture": "684b3877e8815451",
         "term:compact": "7e3549da1b15fcec",
@@ -866,7 +874,10 @@
         "midden/bot/texts.py",
         "midden/bot/app.py"
       ],
-      "effort": "M"
+      "effort": "M",
+      "notes": [
+        "re-confirmed after the transcript decisions"
+      ]
     },
     {
       "id": "T023",
@@ -1033,13 +1044,17 @@
       "spec_refs": {
         "decision:fixture-recording": "a9325c0ba4d7e5fd",
         "decision:llm-driver-seam": "f6f9fe19e60b670f",
-        "decision:llm-provider": "8817c58a037e78fd",
+        "decision:llm-provider": "1e37a6495bba73c4",
         "decision:model-tiering": "f641405d3c3bfb0e",
+        "term:compact": "7e3549da1b15fcec",
+        "term:contradiction": "331220da426b0c40",
         "term:fake-driver": "0e2bcb5c20d015f9",
         "term:fixture": "6313361ce8c08c87",
         "term:llm-driver": "5f882bb206344096",
         "term:manual-driver": "4e188a30bee5f10a",
-        "term:model-tier": "5933b750e9683c2b"
+        "term:model-tier": "5933b750e9683c2b",
+        "term:summary": "9b5cfeab77af5164",
+        "term:synthetic-corpus": "ee68be2091d56681"
       },
       "acceptance": [
         "WHEN the provider driver is selected by environment variable THEN model calls SHALL reach the configured provider with no other code change",
@@ -1057,23 +1072,24 @@
       "effort": "M",
       "notes": [
         "provider driver over the Anthropic Messages shape; measured on the synthetic corpus",
-        "provider driver over the anthropic messages shape; deepseek and anthropic reachable by base url alone"
+        "provider driver over the anthropic messages shape; deepseek and anthropic reachable by base url alone",
+        "re-confirmed after the transcript decisions"
       ]
     },
     {
       "id": "T028",
       "title": "Voice capture: transcription into the raw log",
       "sprint": "S5",
-      "status": "todo",
+      "status": "done",
       "dependencies": [
         "T006",
         "T027"
       ],
       "spec_refs": {
-        "decision:audio-retention": "c53e645e008ba03e",
+        "decision:audio-retention": "6c4e73d737134cf3",
         "decision:pending-capture": "8636f0f3b30d3df0",
-        "decision:transcript-as-derivative": "e8dc6daa9f55c24f",
-        "decision:transcription-provider": "f65a1d3ac1c86c7a",
+        "decision:transcript-as-derivative": "ad0d81eb86d17d1b",
+        "decision:transcription-provider": "9d2764d9a067d87c",
         "decision:transcription-seam": "af35bc86af430cb2",
         "decision:voice-deferred": "963cc80ffc471af7",
         "term:capture": "684b3877e8815451",
@@ -1083,6 +1099,7 @@
         "term:message": "04ffb13fdb58cb09",
         "term:model-tier": "5933b750e9683c2b",
         "term:pending-capture": "3813a44589ba8b21",
+        "term:raw-log": "76865f7ebe9c6a22",
         "term:transcriber": "d0662286b7b3b1ac",
         "term:transcript": "a85098084a34eb15"
       },
@@ -1106,7 +1123,10 @@
         "midden/bot/texts.py",
         "midden/bot/app.py"
       ],
-      "effort": "L"
+      "effort": "L",
+      "notes": [
+        "local whisper seam, transcript rows, audio deleted on success"
+      ]
     },
     {
       "id": "T029",
@@ -1118,14 +1138,17 @@
         "T022"
       ],
       "spec_refs": {
-        "decision:audio-retention": "c53e645e008ba03e",
+        "decision:audio-retention": "6c4e73d737134cf3",
         "decision:deploy-target": "5d614a5b9304ddd1",
         "decision:export-git-remote": "b01b4e2a6bfe8c64",
         "decision:markdown-export-durability": "fb59b11803c54a0c",
+        "term:derivative": "a1bc5eca2387a4e8",
         "term:export-bundle": "1a8a899c17b8320d",
+        "term:message": "04ffb13fdb58cb09",
         "term:midden": "2edddf2f7daeb40b",
         "term:raw-log": "76865f7ebe9c6a22",
-        "term:summary": "9b5cfeab77af5164"
+        "term:summary": "9b5cfeab77af5164",
+        "term:transcript": "a85098084a34eb15"
       },
       "acceptance": [
         "WHEN the bot is deployed to the chosen target THEN it SHALL run unattended with its environment supplied out of band and its data on persistent storage",
@@ -1143,7 +1166,10 @@
         "docs/deploy.md",
         "tools/backup.sh"
       ],
-      "effort": "M"
+      "effort": "M",
+      "notes": [
+        "audio retention resolved: backups carry no audio"
+      ]
     },
     {
       "id": "T030",

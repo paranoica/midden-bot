@@ -56,7 +56,7 @@ async def produce_view(
         project=project,
         compacts=[compact.body for compact in compacts],
         messages=messages,
-        transcripts={},
+        transcripts=repositories.transcripts.for_project(project.id),
         terms=lexicon,
         compact_ids=[compact.id for compact in compacts],
         findings=findings,

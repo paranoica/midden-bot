@@ -15,6 +15,7 @@ from midden.db.repositories import (
     ProjectTermRepository,
     ResearchRepository,
     SummaryRepository,
+    TranscriptRepository,
 )
 
 REPOSITORIES_KEY = "repos"
@@ -32,6 +33,7 @@ class Repositories:
     links: LinkPreviewRepository
     terms: ProjectTermRepository
     research: ResearchRepository
+    transcripts: TranscriptRepository
 
     @classmethod
     def build(cls, database: Database) -> Repositories:
@@ -46,6 +48,7 @@ class Repositories:
             links=LinkPreviewRepository(database),
             terms=ProjectTermRepository(database),
             research=ResearchRepository(database),
+            transcripts=TranscriptRepository(database),
         )
 
 
