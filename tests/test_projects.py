@@ -1,10 +1,11 @@
 from __future__ import annotations
 
-from typing import cast
+from typing import Any, cast
 
 import pytest
 from aiogram import Bot
-from aiogram.exceptions import TelegramAPIError
+from aiogram.exceptions import TelegramNetworkError
+from aiogram.methods import TelegramMethod
 
 from midden.bot.delivery import announce
 from midden.bot.deps import Repositories
@@ -246,7 +247,7 @@ class Recorder:
 
     async def send_message(self, chat_id: int, text: str) -> None:
         if chat_id in self.refusing:
-            raise TelegramAPIError(method=None, message="chat not found")
+            raise TelegramNetworkError(method=cast(TelegramMethod[Any], None), message="no chat")
         self.sent.append((chat_id, text))
 
 

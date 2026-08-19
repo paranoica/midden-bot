@@ -205,7 +205,7 @@
     - _accept:_ WHEN the export git remote decision is resolved THEN export bundles SHALL be committed to that repository by the agreed actor, or the decision SHALL record that the commit stays manual
     - _accept:_ WHEN a backup runs THEN it SHALL state explicitly whether voice audio is included, consistent with the resolved retention decision
     - _verify (manual):_ deploy, restart the host, confirm the bot resumes and the raw log is intact
-- [ ] **T030** Web research seam: fetch external facts for open questions and label them ← T019, T027
+- [x] **T030** Web research seam: fetch external facts for open questions and label them ← T019, T027
     - _accept:_ WHEN a research provider is configured THEN external lookups SHALL go through a seam separate from the LLM driver, selected by its own environment variable
     - _accept:_ WHEN research results are put into a prompt THEN they SHALL sit in a clearly fenced block that the prompt marks as external and unverified
     - _accept:_ WHEN a summary renders a fact that came from research THEN it SHALL carry its source and retrieval date and SHALL be visually separated from what the group said

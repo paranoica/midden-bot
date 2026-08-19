@@ -1191,14 +1191,14 @@
       "id": "T030",
       "title": "Web research seam: fetch external facts for open questions and label them",
       "sprint": "S5",
-      "status": "todo",
+      "status": "done",
       "dependencies": [
         "T019",
         "T027"
       ],
       "spec_refs": {
         "decision:pinned-prompt-input": "9bc71b1a883439be",
-        "decision:web-research-seam": "91c8227b5a582e51",
+        "decision:web-research-seam": "8499e55ef640869f",
         "term:input-pin": "b0466f41c0306927",
         "term:llm-driver": "5f882bb206344096",
         "term:manual-driver": "4e188a30bee5f10a",
@@ -1225,7 +1225,10 @@
         "midden/prompts/research.py",
         "tests/test_research.py"
       ],
-      "effort": "L"
+      "effort": "L",
+      "notes": [
+        "provider-side web search behind the research seam, sources postscript, rebuild never re-searches"
+      ]
     }
   ]
 }

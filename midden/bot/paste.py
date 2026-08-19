@@ -16,6 +16,7 @@ from midden.llm.fixtures import FixtureStore
 from midden.llm.manual import ManualPending
 from midden.llm.registry import DriverRegistry
 from midden.pipeline.rerun import UnsupportedRerunError, rerun
+from midden.research.base import Researcher
 
 CAPTION_PATTERN = re.compile(r"^/paste(?:@\w+)?\s+(\d+)\s*$")
 MAX_RESPONSE_BYTES = 2_000_000
@@ -48,6 +49,7 @@ def build_router() -> Router:
         repos: Repositories,
         registry: DriverRegistry,
         config: Config,
+        researcher: Researcher,
     ) -> None:
         request = repos.manual.get(seq)
         if request is None or request.status != "pending":
@@ -66,7 +68,7 @@ def build_router() -> Router:
         try:
             async with typing(message):
                 await progress.started()
-                result = await rerun(repos, registry, answered)
+                result = await rerun(repos, registry, answered, researcher)
         except LLMError as error:
             await message.answer(texts.MODEL_FAILED.format(reason=error))
             return
@@ -96,13 +98,14 @@ def build_router() -> Router:
         repos: Repositories,
         registry: DriverRegistry,
         config: Config,
+        researcher: Researcher,
     ) -> None:
         parsed = parse_arguments(command.args or "")
         if parsed is None:
             await message.answer(texts.PASTE_USAGE)
             return
 
-        await accept(message, parsed[0], parsed[1], repos, registry, config)
+        await accept(message, parsed[0], parsed[1], repos, registry, config, researcher)
 
     @router.message(F.document, F.caption)
     async def handle_paste_document(
@@ -110,6 +113,7 @@ def build_router() -> Router:
         repos: Repositories,
         registry: DriverRegistry,
         config: Config,
+        researcher: Researcher,
     ) -> None:
         seq = parse_caption(message.caption or "")
         if seq is None or message.document is None or message.bot is None:
@@ -129,6 +133,6 @@ def build_router() -> Router:
             await message.answer(texts.PASTE_FILE_UNREADABLE)
             return
 
-        await accept(message, seq, response, repos, registry, config)
+        await accept(message, seq, response, repos, registry, config, researcher)
 
     return router

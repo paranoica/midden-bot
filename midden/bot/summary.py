@@ -13,6 +13,7 @@ from midden.llm.base import LLMError
 from midden.llm.manual import ManualPending
 from midden.llm.registry import DriverRegistry
 from midden.pipeline.summary import produce_summary
+from midden.research.base import Researcher
 
 
 def build_router() -> Router:
@@ -25,6 +26,7 @@ def build_router() -> Router:
         repos: Repositories,
         registry: DriverRegistry,
         config: Config,
+        researcher: Researcher,
     ) -> None:
         project_id = repos.current.get(author_id)
         project = repos.projects.get(project_id) if project_id is not None else None
@@ -43,6 +45,8 @@ def build_router() -> Router:
                     requester_id=author_id,
                     on_compaction=progress.compacting,
                     on_week=progress.week,
+                    researcher=researcher,
+                    on_research=progress.researching,
                 )
         except LLMError as error:
             await message.answer(texts.MODEL_FAILED.format(reason=error))

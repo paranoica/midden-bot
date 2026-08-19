@@ -422,8 +422,17 @@
   and rendered in the Summary with its source and retrieval date, marked as external and unverified.
   A fact whose source cannot be named is not used.
 - **Consequences:** The Summary gains a third input kind alongside Compacts and the raw tail, so the
-  Input pin must cover the research block too, or a re-run stops being byte-identical. Until the seam
-  exists, external questions stay in section 7 as things to check, which is the current behaviour.
+  Input pin must cover the research block too, or a re-run stops being byte-identical. Where no
+  research seam is configured, external questions stay in section 7 as things to check.
+- **How it runs, settled later:** the seam is implemented on the provider's own server-side search,
+  so it needs no second vendor and no second key. While a Summary is being assembled, the cheap tier
+  is asked what in the material cannot be settled from the text and would change a decision if the
+  outside answer differed; those queries — at most three, never one already asked for this Project —
+  go through the seam. A claim is kept only when its url is one the search actually visited, which is
+  how "a fact whose source cannot be named is not used" is enforced mechanically rather than trusted.
+  The Summary then ends with a sources postscript rendered from the stored findings, not written by
+  the model, so what a reader sees cited is exactly what was pinned. A re-run from an Input pin never
+  searches again — otherwise the rebuilt prompt would differ from the original.
 
 <!-- @anchor decision:deploy-target refs:term:midden,term:raw-log,decision:backup-destination -->
 ### D-037 — Midden runs on a small VPS in a container, with the raw log backed up off the host

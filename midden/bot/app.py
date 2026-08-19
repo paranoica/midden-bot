@@ -21,6 +21,7 @@ from midden.bot.middleware import WhitelistMiddleware
 from midden.config import Config
 from midden.db.connection import Database
 from midden.llm.registry import DriverRegistry
+from midden.research.registry import build_researcher
 from midden.transcribe.registry import build_transcriber
 
 ROUTER_FACTORIES = (
@@ -45,6 +46,7 @@ def build_dispatcher(config: Config, database: Database) -> Dispatcher:
     dispatcher["registry"] = DriverRegistry(config, repositories.manual)
     dispatcher["config"] = config
     dispatcher["transcriber"] = build_transcriber(config)
+    dispatcher["researcher"] = build_researcher(config)
     dispatcher.update.outer_middleware(WhitelistMiddleware(config))
     for factory in ROUTER_FACTORIES:
         dispatcher.include_router(factory())

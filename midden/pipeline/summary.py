@@ -1,18 +1,22 @@
 from __future__ import annotations
 
 import asyncio
-from collections.abc import Awaitable, Callable, Mapping
+from collections.abc import Awaitable, Callable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime
 
 from midden.bot.deps import Repositories
-from midden.db.repositories import Project, Summary
+from midden.db.repositories import Compact, Message, Project, Summary
 from midden.llm.base import PromptKind, Tier
 from midden.llm.manual import CallContext
 from midden.llm.registry import DriverRegistry
 from midden.pipeline.compaction import compact_pending_weeks, weeks_awaiting_compaction
+from midden.pipeline.investigate import investigate
 from midden.pipeline.terms import extract_pending_terms
+from midden.prompts.render import render_log
+from midden.prompts.research import sources_postscript
 from midden.prompts.summary import build_summary_prompt
+from midden.research.base import Researcher
 
 
 @dataclass(frozen=True, slots=True)
@@ -33,6 +37,8 @@ async def produce_summary(
     now: datetime | None = None,
     on_compaction: Callable[[int], Awaitable[None]] | None = None,
     on_week: Callable[[int, int], Awaitable[None]] | None = None,
+    researcher: Researcher | None = None,
+    on_research: Callable[[int], Awaitable[None]] | None = None,
 ) -> SummaryResult:
     if repositories.messages.max_id(project.id) == 0:
         return SummaryResult(summary=None, empty=True)
@@ -48,7 +54,6 @@ async def produce_summary(
     await extract_pending_terms(repositories, registry, project, requester_id)
     lexicon = dict(terms) if terms is not None else repositories.terms.lexicon(project.id)
 
-    findings = repositories.research.for_project(project.id, up_to_id=research_up_to_id)
     compacts = repositories.compacts.for_project(project.id)
     tail_from = repositories.compacts.highest_covered_message(project.id)
     messages = await asyncio.to_thread(
@@ -56,6 +61,16 @@ async def produce_summary(
     )
     if not compacts and not messages:
         return SummaryResult(summary=None, empty=True, compacted_weeks=len(written))
+
+    if researcher is not None and research_up_to_id is None:
+        material = assembled_material(compacts, messages, repositories, project)
+        if on_research is not None:
+            await on_research(0)
+        await investigate(
+            repositories, registry, researcher, project, requester_id, material, lexicon
+        )
+
+    findings = repositories.research.for_project(project.id, up_to_id=research_up_to_id)
 
     prompt, pin = build_summary_prompt(
         project=project,
@@ -75,6 +90,10 @@ async def produce_summary(
     driver = registry.for_tier(Tier.ANALYTIC, context)
     body = await driver.complete(prompt)
 
+    postscript = sources_postscript(findings)
+    if postscript:
+        body = f"{body.rstrip()}\n\n{postscript}\n"
+
     summary = repositories.summaries.add(
         project_id=project.id,
         body=body,
@@ -83,3 +102,14 @@ async def produce_summary(
         model=driver.model,
     )
     return SummaryResult(summary=summary, empty=False, compacted_weeks=len(written))
+
+
+def assembled_material(
+    compacts: Sequence[Compact],
+    messages: Sequence[Message],
+    repositories: Repositories,
+    project: Project,
+) -> str:
+    digests = "\n\n".join(compact.body for compact in compacts)
+    tail = render_log(messages, repositories.transcripts.for_project(project.id))
+    return f"{digests}\n\n{tail}".strip()

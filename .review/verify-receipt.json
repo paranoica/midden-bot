@@ -1,13 +1,13 @@
 {
   "receipt_version": 1,
-  "receipt_id": "003d21b931b2",
-  "findings_sha256": "487313292dac17502bf44fae8f4cf845ae25c5b0022921fb5fef9826d76fd2b1",
+  "receipt_id": "4e67345c07bc",
+  "findings_sha256": "db25defc184c22916a7931e2ff9dc610fd92f1a22bf6e0bffabfb5e2b30e76fe",
   "files": {
-    "midden/pipeline/projects.py": "532367caa1e8c466e1a0c28b5566cd314ffd43ee9e9fb23ed9a1fc93423dfa85",
-    "midden/db/repositories.py": "8b4a7166d5afb4c2e1111b488588dd6be68b6ae918c1c4f29e278a91a5bb0a49",
-    "deploy/midden-backup.service": "06f8dee4bef0b51d50dc47611dc75768a7ac8d52e65156afacd481507407334f"
+    "midden/pipeline/rerun.py": "389725f6ab0e26e8f02111637213cc6775b171deb810a9a76a34f3ef4ff816d2",
+    "midden/pipeline/investigate.py": "e9fcb8ae3753f58dc393cff661cbc3e42ccfb3ca5ca2107ff29f532cae0e2eea",
+    "midden/prompts/research.py": "86b7838641e697b757a19dda97a642cb3bf7291875b450ac16d1ed9786e832ea"
   },
   "summary": {
-    "VERIFIED": 4
+    "VERIFIED": 3
   }
 }

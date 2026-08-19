@@ -27,6 +27,7 @@ ENV_MAX_TOKENS = "MIDDEN_MAX_TOKENS"
 ENV_TRANSCRIBER = "MIDDEN_TRANSCRIBER"
 ENV_WHISPER_MODEL = "MIDDEN_WHISPER_MODEL"
 ENV_WHISPER_ROOT = "MIDDEN_WHISPER_ROOT"
+ENV_RESEARCHER = "MIDDEN_RESEARCHER"
 
 REQUIRED_VARS: tuple[str, ...] = (ENV_BOT_TOKEN, ENV_AUTHORS)
 OPTIONAL_VARS: tuple[str, ...] = (
@@ -47,6 +48,7 @@ OPTIONAL_VARS: tuple[str, ...] = (
     ENV_TRANSCRIBER,
     ENV_WHISPER_MODEL,
     ENV_WHISPER_ROOT,
+    ENV_RESEARCHER,
 )
 KNOWN_VARS: tuple[str, ...] = REQUIRED_VARS + OPTIONAL_VARS
 
@@ -63,6 +65,11 @@ DEFAULT_WHISPER_ROOT = Path("models")
 
 class ConfigError(RuntimeError):
     pass
+
+
+class ResearcherKind(StrEnum):
+    NONE = "none"
+    PROVIDER = "provider"
 
 
 class TranscriberKind(StrEnum):
@@ -93,6 +100,7 @@ class Config:
     transcriber: TranscriberKind
     whisper_model: str
     whisper_root: Path
+    researcher: ResearcherKind
     db_path: Path
     prompts_dir: Path
     audio_dir: Path
@@ -147,6 +155,14 @@ def _parse_driver(raw: str) -> DriverKind:
     except ValueError as error:
         allowed = ", ".join(kind.value for kind in DriverKind)
         raise ConfigError(f"{ENV_LLM_DRIVER} must be one of: {allowed}") from error
+
+
+def _parse_researcher(raw: str) -> ResearcherKind:
+    try:
+        return ResearcherKind(raw.strip().lower())
+    except ValueError as error:
+        allowed = ", ".join(kind.value for kind in ResearcherKind)
+        raise ConfigError(f"{ENV_RESEARCHER} must be one of: {allowed}") from error
 
 
 def _parse_transcriber(raw: str) -> TranscriberKind:
@@ -214,6 +230,7 @@ def load_config(env: Mapping[str, str] | None = None) -> Config:
         transcriber=_parse_transcriber(env.get(ENV_TRANSCRIBER, TranscriberKind.FAKE.value)),
         whisper_model=_optional(env, ENV_WHISPER_MODEL) or DEFAULT_WHISPER_MODEL,
         whisper_root=_path(env, ENV_WHISPER_ROOT, DEFAULT_WHISPER_ROOT),
+        researcher=_parse_researcher(env.get(ENV_RESEARCHER, ResearcherKind.NONE.value)),
         db_path=_path(env, ENV_DB_PATH, DEFAULT_DB_PATH),
         prompts_dir=_path(env, ENV_PROMPTS_DIR, DEFAULT_PROMPTS_DIR),
         audio_dir=_path(env, ENV_AUDIO_DIR, DEFAULT_AUDIO_DIR),
@@ -224,4 +241,6 @@ def load_config(env: Mapping[str, str] | None = None) -> Config:
         raise ConfigError(f"{ENV_MODEL_ANALYTIC} is required when {ENV_LLM_DRIVER} is provider")
     if driver is DriverKind.PROVIDER and not config.api_key:
         raise ConfigError(f"{ENV_API_KEY} is required when {ENV_LLM_DRIVER} is provider")
+    if config.researcher is ResearcherKind.PROVIDER and not config.api_key:
+        raise ConfigError(f"{ENV_API_KEY} is required when {ENV_RESEARCHER} is provider")
     return config

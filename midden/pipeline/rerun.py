@@ -12,6 +12,7 @@ from midden.pipeline.summary import produce_summary
 from midden.pipeline.terms import extract_pending_terms
 from midden.pipeline.views import produce_view
 from midden.prompts.views import View
+from midden.research.base import Researcher
 
 
 @dataclass(frozen=True, slots=True)
@@ -31,6 +32,7 @@ async def _rerun_summary(
     registry: DriverRegistry,
     project: Project,
     request: ManualRequest,
+    researcher: Researcher | None,
 ) -> str | None:
     result = await produce_summary(
         repositories,
@@ -38,7 +40,8 @@ async def _rerun_summary(
         project,
         requester_id=request.requester_id,
         up_to_id=request.pin_msg_id_to or None,
-        research_up_to_id=request.pin_research_id_to or None,
+        research_up_to_id=request.pin_research_id_to,
+        researcher=researcher,
     )
     return result.summary.body if result.summary is not None else None
 
@@ -48,6 +51,7 @@ async def _rerun_gaps(
     registry: DriverRegistry,
     project: Project,
     request: ManualRequest,
+    _researcher: Researcher | None,
 ) -> str | None:
     result = await find_gaps(
         repositories,
@@ -55,7 +59,7 @@ async def _rerun_gaps(
         project,
         requester_id=request.requester_id,
         up_to_id=request.pin_msg_id_to or None,
-        research_up_to_id=request.pin_research_id_to or None,
+        research_up_to_id=request.pin_research_id_to,
     )
     return result.body
 
@@ -65,6 +69,7 @@ async def _rerun_view(
     registry: DriverRegistry,
     project: Project,
     request: ManualRequest,
+    _researcher: Researcher | None,
 ) -> str | None:
     _, _, variant = request.kind.partition(":")
     try:
@@ -79,7 +84,7 @@ async def _rerun_view(
         view,
         requester_id=request.requester_id,
         up_to_id=request.pin_msg_id_to or None,
-        research_up_to_id=request.pin_research_id_to or None,
+        research_up_to_id=request.pin_research_id_to,
     )
     return result.body
 
@@ -89,6 +94,7 @@ async def _rerun_compact(
     registry: DriverRegistry,
     project: Project,
     request: ManualRequest,
+    researcher: Researcher | None,
 ) -> str | None:
     await produce_summary(
         repositories,
@@ -96,7 +102,8 @@ async def _rerun_compact(
         project,
         requester_id=request.requester_id,
         up_to_id=request.pin_msg_id_to or None,
-        research_up_to_id=request.pin_research_id_to or None,
+        research_up_to_id=request.pin_research_id_to,
+        researcher=researcher,
     )
     return None
 
@@ -106,12 +113,16 @@ async def _rerun_terms(
     registry: DriverRegistry,
     project: Project,
     request: ManualRequest,
+    _researcher: Researcher | None,
 ) -> str | None:
     await extract_pending_terms(repositories, registry, project, request.requester_id)
     return None
 
 
-Rerunner = Callable[[Repositories, DriverRegistry, Project, ManualRequest], Awaitable[str | None]]
+Rerunner = Callable[
+    [Repositories, DriverRegistry, Project, ManualRequest, "Researcher | None"],
+    Awaitable[str | None],
+]
 
 RERUNNERS: dict[str, Rerunner] = {
     PromptKind.SUMMARY.value: _rerun_summary,
@@ -119,6 +130,7 @@ RERUNNERS: dict[str, Rerunner] = {
     PromptKind.GAPS.value: _rerun_gaps,
     PromptKind.VIEW.value: _rerun_view,
     PromptKind.TERMS.value: _rerun_terms,
+    PromptKind.RESEARCH.value: _rerun_summary,
 }
 
 
@@ -128,7 +140,10 @@ def rerunner_for(kind: str) -> Rerunner | None:
 
 
 async def rerun(
-    repositories: Repositories, registry: DriverRegistry, request: ManualRequest
+    repositories: Repositories,
+    registry: DriverRegistry,
+    request: ManualRequest,
+    researcher: Researcher | None = None,
 ) -> RerunResult:
     runner = rerunner_for(request.kind)
     if runner is None:
@@ -140,7 +155,7 @@ async def rerun(
     if project is None:
         raise UnsupportedRerunError("project is gone")
 
-    body = await runner(repositories, registry, project, request)
+    body = await runner(repositories, registry, project, request, researcher)
     return RerunResult(
         requester_id=request.requester_id,
         body=body,

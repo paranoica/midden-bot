@@ -15,6 +15,7 @@ class PromptKind(StrEnum):
     GAPS = "gaps"
     TERMS = "terms"
     VIEW = "view"
+    RESEARCH = "research"
 
 
 class LLMError(RuntimeError):

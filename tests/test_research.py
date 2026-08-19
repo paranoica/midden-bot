@@ -1,16 +1,22 @@
 from __future__ import annotations
 
+import json
+from unittest.mock import patch
+
 import pytest
 
 from midden.bot.deps import Repositories
 from midden.bot.research import parse_fact
 from midden.config import ENV_AUTHORS, ENV_BOT_TOKEN, load_config
+from midden.db.repositories import Project
 from midden.llm.registry import DriverRegistry
 from midden.pipeline.capture import capture_text
 from midden.pipeline.projects import create_project
+from midden.pipeline.summary import produce_summary
 from midden.prompts.research import NO_RESEARCH, research_block
 from midden.prompts.summary import build_summary_prompt
-from midden.research.base import NullResearcher, Researcher
+from midden.research.base import Finding, NullResearcher, Researcher
+from midden.research.provider import ProviderResearcher
 
 ALPHA = 111
 CONFIG = load_config({ENV_BOT_TOKEN: "1:t", ENV_AUTHORS: "111:mito"})
@@ -109,3 +115,147 @@ async def test_a_summary_run_carries_the_findings(repositories: Repositories) ->
     result = await produce_summary(repositories, DriverRegistry(CONFIG), project, ALPHA)
 
     assert result.summary is not None
+
+
+class ScriptedResearcher:
+    def __init__(self, findings: dict[str, list[Finding]]) -> None:
+        self.findings = findings
+        self.asked: list[str] = []
+
+    @property
+    def source(self) -> str:
+        return "web:test"
+
+    async def search(self, query: str) -> list[Finding]:
+        self.asked.append(query)
+        return self.findings.get(query, [])
+
+
+def seeded(repositories: Repositories) -> Project:
+    project = create_project(repositories, ALPHA, "проверка").project
+    for text in ("аренда стоит копейки", "распознавание берём готовое"):
+        capture_text(repositories, ALPHA, "мито", text)
+    return project
+
+
+async def test_a_summary_without_a_researcher_looks_nothing_up(
+    repositories: Repositories,
+) -> None:
+    project = seeded(repositories)
+    registry = DriverRegistry(CONFIG)
+
+    result = await produce_summary(repositories, registry, project, ALPHA)
+
+    assert result.summary is not None
+    assert repositories.research.for_project(project.id) == []
+    assert "Источники" not in result.summary.body
+
+
+async def test_the_summary_ends_with_the_sources_it_actually_used(
+    repositories: Repositories,
+) -> None:
+    project = seeded(repositories)
+    registry = DriverRegistry(CONFIG)
+    finding = Finding(
+        query="аренда vps цена",
+        title="Hetzner Cloud",
+        url="https://www.hetzner.com/cloud",
+        snippet="самый дешёвый тариф стоит 3.79 евро в месяц",
+        source="web:test",
+    )
+    researcher = ScriptedResearcher({"аренда vps цена": [finding]})
+
+    with patch("midden.pipeline.investigate.parse_queries", return_value=["аренда vps цена"]):
+        result = await produce_summary(
+            repositories, registry, project, ALPHA, researcher=researcher
+        )
+
+    assert result.summary is not None
+    body = result.summary.body
+    assert "Источники" in body
+    assert "https://www.hetzner.com/cloud" in body
+    assert "самый дешёвый тариф стоит 3.79 евро в месяц" in body
+    assert "получено" in body
+
+
+async def test_research_never_runs_again_when_a_prompt_is_rebuilt_from_its_pin(
+    repositories: Repositories,
+) -> None:
+    project = seeded(repositories)
+    registry = DriverRegistry(CONFIG)
+    researcher = ScriptedResearcher({})
+
+    with patch("midden.pipeline.investigate.parse_queries", return_value=["что-нибудь"]):
+        await produce_summary(
+            repositories, registry, project, ALPHA, researcher=researcher, research_up_to_id=7
+        )
+
+    assert researcher.asked == []
+
+
+async def test_the_same_question_is_not_asked_twice(repositories: Repositories) -> None:
+    project = seeded(repositories)
+    registry = DriverRegistry(CONFIG)
+    researcher = ScriptedResearcher({"аренда vps цена": []})
+    repositories.research.add(
+        project_id=project.id,
+        query="аренда vps цена",
+        title="уже приносили",
+        url="https://example.test/a",
+        snippet="старый факт",
+        source="human",
+        added_by=ALPHA,
+    )
+
+    with patch("midden.pipeline.investigate.parse_queries", return_value=["аренда vps цена"]):
+        await produce_summary(repositories, registry, project, ALPHA, researcher=researcher)
+
+    assert researcher.asked == []
+
+
+def test_a_claim_pointing_at_a_page_that_was_never_opened_is_dropped() -> None:
+    payload = json.dumps(
+        {
+            "content": [
+                {
+                    "type": "web_search_tool_result",
+                    "content": [
+                        {
+                            "type": "web_search_result",
+                            "title": "Hetzner Cloud",
+                            "url": "https://www.hetzner.com/cloud",
+                        }
+                    ],
+                },
+                {
+                    "type": "text",
+                    "text": (
+                        "самый дешёвый тариф 3.79 евро | https://www.hetzner.com/cloud\n"
+                        "выдуманный факт | https://invented.test/page"
+                    ),
+                },
+            ]
+        }
+    )
+    researcher = ProviderResearcher("model", "key-placeholder", "https://api.example.test")
+
+    findings = researcher._findings("аренда vps цена", payload)
+
+    assert [finding.url for finding in findings] == ["https://www.hetzner.com/cloud"]
+    assert findings[0].title == "Hetzner Cloud"
+
+
+async def test_a_rerun_with_no_findings_at_pin_time_still_refuses_to_search(
+    repositories: Repositories,
+) -> None:
+    project = seeded(repositories)
+    registry = DriverRegistry(CONFIG)
+    researcher = ScriptedResearcher({})
+
+    with patch("midden.pipeline.investigate.parse_queries", return_value=["что-нибудь"]):
+        await produce_summary(
+            repositories, registry, project, ALPHA, researcher=researcher, research_up_to_id=0
+        )
+
+    assert researcher.asked == []
+    assert repositories.research.for_project(project.id, up_to_id=0) == []

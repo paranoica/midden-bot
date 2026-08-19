@@ -21,6 +21,9 @@ class Progress:
     async def compacting(self, total: int) -> None:
         await self._say(texts.COMPACTING.format(count=total))
 
+    async def researching(self, _count: int) -> None:
+        await self._say(texts.RESEARCHING)
+
     async def week(self, done: int, total: int) -> None:
         await self._say(texts.COMPACTING_PROGRESS.format(done=done, total=total))
 
