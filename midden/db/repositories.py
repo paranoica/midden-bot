@@ -44,6 +44,25 @@ class Message:
 
 
 @dataclass(frozen=True, slots=True)
+class LinkPreview:
+    id: int
+    message_id: int
+    url: str
+    title: str | None
+    excerpt: str | None
+    error: str | None
+
+
+@dataclass(frozen=True, slots=True)
+class ProjectTerm:
+    id: int
+    project_id: int
+    term: str
+    meaning: str
+    first_seen_msg_id: int
+
+
+@dataclass(frozen=True, slots=True)
 class Compact:
     id: int
     project_id: int
@@ -119,6 +138,30 @@ def _message(row: sqlite3.Row) -> Message:
         source=MessageSource(str(row["source"])),
         raw_audio_path=None if audio is None else str(audio),
         hidden=bool(row["hidden"]),
+    )
+
+
+def _link_preview(row: sqlite3.Row) -> LinkPreview:
+    title = row["title"]
+    excerpt = row["excerpt"]
+    error = row["error"]
+    return LinkPreview(
+        id=int(row["id"]),
+        message_id=int(row["message_id"]),
+        url=str(row["url"]),
+        title=None if title is None else str(title),
+        excerpt=None if excerpt is None else str(excerpt),
+        error=None if error is None else str(error),
+    )
+
+
+def _project_term(row: sqlite3.Row) -> ProjectTerm:
+    return ProjectTerm(
+        id=int(row["id"]),
+        project_id=int(row["project_id"]),
+        term=str(row["term"]),
+        meaning=str(row["meaning"]),
+        first_seen_msg_id=int(row["first_seen_msg_id"]),
     )
 
 
@@ -288,13 +331,10 @@ class MessageRepository:
         return [_message(row) for row in reversed(rows)]
 
     def search(self, project_id: int, needle: str) -> list[Message]:
-        with self.database.connect() as connection:
-            rows = connection.execute(
-                "SELECT * FROM messages WHERE project_id = ? AND hidden = 0 "
-                "AND lower(text) LIKE ? ORDER BY id",
-                (project_id, f"%{needle.casefold()}%"),
-            ).fetchall()
-        return [_message(row) for row in rows]
+        folded = needle.casefold()
+        return [
+            message for message in self.raw_log(project_id) if folded in message.text.casefold()
+        ]
 
     def last_by_author(self, project_id: int, author_id: int) -> Message | None:
         with self.database.connect() as connection:
@@ -341,6 +381,76 @@ class CurrentProjectRepository:
     def clear_for_project(self, project_id: int) -> None:
         with self.database.transaction() as connection:
             connection.execute("DELETE FROM current_projects WHERE project_id = ?", (project_id,))
+
+
+class LinkPreviewRepository:
+    def __init__(self, database: Database) -> None:
+        self.database = database
+
+    def add(
+        self,
+        message_id: int,
+        url: str,
+        title: str | None = None,
+        excerpt: str | None = None,
+        error: str | None = None,
+    ) -> LinkPreview:
+        with self.database.transaction() as connection:
+            connection.execute(
+                "INSERT INTO link_previews (message_id, url, title, excerpt, fetched_at, error) "
+                "VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT (message_id, url) DO UPDATE SET "
+                "title = excluded.title, excerpt = excluded.excerpt, error = excluded.error, "
+                "fetched_at = excluded.fetched_at",
+                (message_id, url, title, excerpt, utc_now(), error),
+            )
+            row = connection.execute(
+                "SELECT * FROM link_previews WHERE message_id = ? AND url = ?", (message_id, url)
+            ).fetchone()
+        return _link_preview(row)
+
+    def for_project(self, project_id: int) -> dict[int, list[LinkPreview]]:
+        with self.database.connect() as connection:
+            rows = connection.execute(
+                "SELECT p.* FROM link_previews p JOIN messages m ON m.id = p.message_id "
+                "WHERE m.project_id = ? ORDER BY p.id",
+                (project_id,),
+            ).fetchall()
+
+        grouped: dict[int, list[LinkPreview]] = {}
+        for row in rows:
+            preview = _link_preview(row)
+            grouped.setdefault(preview.message_id, []).append(preview)
+        return grouped
+
+
+class ProjectTermRepository:
+    def __init__(self, database: Database) -> None:
+        self.database = database
+
+    def add(self, project_id: int, term: str, meaning: str, first_seen_msg_id: int) -> ProjectTerm:
+        with self.database.transaction() as connection:
+            connection.execute(
+                "INSERT INTO project_terms (project_id, term, term_folded, meaning, "
+                "first_seen_msg_id) VALUES (?, ?, ?, ?, ?) "
+                "ON CONFLICT (project_id, term_folded) DO UPDATE SET meaning = excluded.meaning",
+                (project_id, term, term.casefold(), meaning, first_seen_msg_id),
+            )
+            row = connection.execute(
+                "SELECT * FROM project_terms WHERE project_id = ? AND term_folded = ?",
+                (project_id, term.casefold()),
+            ).fetchone()
+        return _project_term(row)
+
+    def for_project(self, project_id: int) -> list[ProjectTerm]:
+        with self.database.connect() as connection:
+            rows = connection.execute(
+                "SELECT * FROM project_terms WHERE project_id = ? ORDER BY term_folded",
+                (project_id,),
+            ).fetchall()
+        return [_project_term(row) for row in rows]
+
+    def lexicon(self, project_id: int) -> dict[str, str]:
+        return {term.term: term.meaning for term in self.for_project(project_id)}
 
 
 class CompactRepository:

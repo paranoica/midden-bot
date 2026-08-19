@@ -7,10 +7,12 @@ from midden.db.connection import Database
 from midden.db.repositories import (
     CompactRepository,
     CurrentProjectRepository,
+    LinkPreviewRepository,
     ManualRequestRepository,
     MessageRepository,
     PendingCaptureRepository,
     ProjectRepository,
+    ProjectTermRepository,
     SummaryRepository,
 )
 
@@ -26,6 +28,8 @@ class Repositories:
     summaries: SummaryRepository
     compacts: CompactRepository
     manual: ManualRequestRepository
+    links: LinkPreviewRepository
+    terms: ProjectTermRepository
 
     @classmethod
     def build(cls, database: Database) -> Repositories:
@@ -37,6 +41,8 @@ class Repositories:
             summaries=SummaryRepository(database),
             compacts=CompactRepository(database),
             manual=ManualRequestRepository(database),
+            links=LinkPreviewRepository(database),
+            terms=ProjectTermRepository(database),
         )
 
 
