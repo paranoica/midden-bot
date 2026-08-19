@@ -16,3 +16,12 @@ jobs:
       - run: uv run --locked isort --check-only .
       - run: uv run --locked mypy .
       - run: uv run --locked pytest -q
+
+  commits:
+    runs-on: ubuntu-latest
+    if: github.event_name == 'pull_request'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - run: python3 tools/check_commits.py origin/${{ github.base_ref }}..HEAD
