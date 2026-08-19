@@ -25,14 +25,18 @@
 ## Data flows
 
 - **Capture:** Telegram update → whitelist middleware → resolve Author and Current project → single
-  `INSERT` into `messages` → acknowledgement. Link capture runs after the commit, out of band.
+  `INSERT` into `messages` → acknowledgement. With no Current project the text becomes a Pending
+  capture instead, and is filed into the Raw log on the next `/use` or `/new`. Link capture and
+  transcription both run after the commit, out of band, and write their own Derivative rows.
 - **Summary:** `/sum` → find complete ISO weeks lacking a Compact → for each, oldest first, render its
   Messages and call the analytic driver → `INSERT` a frozen Compact → assemble all Compacts plus the
   post-Compact Message tail into the Summary prompt → analytic driver → `INSERT` a Summary version →
   render to the chat.
-- **Manual driver round trip:** prompt assembled → written to `prompts/out_NNN.txt` and delivered to
-  the operator → request row persisted as pending → `/paste NNN` supplies the response → the pipeline
-  resumes at the point an API response would have arrived.
+- **Manual driver round trip:** prompt assembled → driver looks the prompt hash up → no stored answer,
+  so the prompt is written to `prompts/out_NNN.txt`, persisted as a pending request, delivered to the
+  operator, and Manual pending is raised → the command reports the sequence number and stops →
+  `/paste NNN` stores the answer and re-runs the original command → the rebuilt prompt hashes the same,
+  the driver returns the stored answer, and the command completes.
 - **Export:** `/export` → read Raw log and latest Summary → render `log.md` and `summary.md` → deliver
   as documents.
 
@@ -54,8 +58,17 @@
 - **Project-term** (`term:project-term`): belongs to one Project, unique per (Project, term), pointing
   at the Message it was first seen in.
 - **Current project pointer**: one row per Telegram user id, referencing a Project.
-- **Manual request**: one row per pending Manual driver prompt — sequence number, Project, prompt kind,
-  prompt text, status `pending → answered`, and the response once pasted.
+- **Manual request** (`term:manual-pending`): one row per Manual driver prompt — sequence number,
+  Project, prompt kind, tier, prompt text, the SHA-256 of that prompt, status `pending → answered`, and
+  the response once pasted. The prompt hash is what a re-run looks up, so the same prompt is answered
+  from storage instead of asking again.
+- **Transcript** (`term:transcript`): at most one per voice Message, keyed by `message_id`, carrying the
+  text, the model that produced it and when. Regenerating one replaces that row and touches no Message.
+- **Link preview** (`term:link-preview`): at most one per (Message, URL), carrying title, excerpt,
+  fetch time and an error field, so a failed fetch is a recorded state rather than a missing row.
+- **Pending capture** (`term:pending-capture`): rows keyed by Telegram user id, each holding the text
+  and original timestamp of a Message that arrived before a Project was chosen; deleted once filed into
+  the Raw log.
 
 ## Invariants
 
@@ -91,6 +104,17 @@
 - **A Summary always has all nine sections** — sections are emitted in fixed order and an empty section
   is stated as empty rather than omitted, so section numbering is stable across every version of every
   Project.
+
+<!-- @anchor arch:late-content-is-a-derivative-row -->
+- **Content that arrives after the insert never edits the Message** — transcripts, link previews and any
+  future enrichment live in their own tables keyed by `message_id`. The shared renderer joins them at
+  read time, so downstream code sees one uniform Message and the append-only rule survives intact.
+
+<!-- @anchor arch:prompt-building-is-deterministic -->
+- **Prompt building is deterministic and side-effect free** — the same database state and the same
+  builder produce byte-identical prompt text. The Manual driver's re-run rule and the Replay driver's
+  exact fixture key both depend on this, so no prompt may embed a wall-clock timestamp, a random
+  ordering or any value not derived from stored data.
 
 <!-- @anchor arch:authorship-preserved -->
 - **Authorship survives every transformation** — Author is present on the Message, in every rendered

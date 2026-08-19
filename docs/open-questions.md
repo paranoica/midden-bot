@@ -26,10 +26,13 @@ task and the backup task, not any handler).
 TODO(decision: which private repository receives the Export bundle and whether the commit is automated
 from Midden or performed by a human; automating it means giving the bot process a write credential,
 which conflicts with keeping the deployment credential-light; no leaning stated; affects only the
-automated-export task — `/export` itself delivers files in-chat and does not depend on this).
+automated-export half of the deployment task — `/export` itself writes the bundle to disk and delivers
+it in chat, and does not depend on this).
 
 <!-- @anchor decision:audio-retention -->
 TODO(decision: how long a voice message's original audio file is kept once transcribed — indefinitely,
 which preserves the ability to re-transcribe with a better model later, or deleted after successful
 transcription, which bounds disk use and stops raw voice accumulating on a shared host; no leaning
-stated; affects the voice task and the backup task).
+stated; affects the voice task, which must implement the chosen retention, and the backup task, which
+must state whether audio is included; note that D-025 makes a transcript a regenerable Derivative, which
+is an argument for keeping the audio, since regeneration is only possible while it exists).

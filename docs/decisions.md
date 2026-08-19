@@ -117,16 +117,16 @@
   offline against Fixtures, and enabling a real provider is a one-line environment change rather than a
   refactor.
 
-<!-- @anchor decision:manual-driver-workflow refs:term:manual-driver,term:fixture,term:llm-driver -->
+<!-- @anchor decision:manual-driver-workflow refs:term:manual-driver,term:fixture,term:llm-driver,term:manual-pending -->
 ### D-011 — Prompt development runs through the Manual driver before any key is bought
 - **Context:** Prompt quality — specifically section-8 quality — decides whether Midden is worth
   running. It is also the one thing that cannot be tested with a Fake driver.
 - **Decision:** The Manual driver writes each assembled prompt to `prompts/out_NNN.txt`, delivers it to
-  the operator, and accepts the answer back via `/paste NNN`, storing it exactly where an API response
-  would land. Accepted answers are recorded as Fixtures for the Replay driver.
+  the operator, and accepts the answer back via `/paste NNN`, storing it against the prompt it answers.
+  Accepted answers are recorded as Fixtures for the Replay driver.
 - **Consequences:** The full round trip is exercised, and prompts are tuned against a strong model from
-  day one. A pending Manual request must survive a process restart, so it is persisted rather than held
-  in memory.
+  day one. A pending Manual request is persisted, so it survives a process restart; how the interrupted
+  work continues is settled by the re-run rule in `decision:manual-pending-replay`.
 
 <!-- @anchor decision:model-tiering refs:term:model-tier,term:llm-driver -->
 ### D-012 — Model choice is split into a cheap tier and an analytic tier
@@ -178,23 +178,26 @@
 - **Consequences:** Fixtures and the Synthetic corpus use invented Authors. `.gitignore` correctness is
   a security property here, not housekeeping.
 
-<!-- @anchor decision:link-enrichment refs:term:link-capture,term:message,term:capture -->
+<!-- @anchor decision:link-enrichment refs:term:link-capture,term:link-preview,term:message,term:capture,term:derivative -->
 ### D-017 — URLs are stored with their fetched title and opening paragraph
 - **Context:** A year-old log full of bare links is a log full of dead pointers: the reader cannot tell
   what was being referred to, and half the targets are gone.
 - **Decision:** When a captured Message contains a URL, the title and first paragraph are fetched after
-  the commit and stored beside the Message text, so prompts and Export bundles carry the content rather
-  than the pointer. Fetch failures are recorded and never block Capture.
+  the commit and stored as a Link preview keyed to that Message — never appended to the Message text,
+  which is append-only — so prompts and Export bundles render the content rather than the pointer.
+  Fetch failures are recorded on the Link preview and never block Capture.
 - **Consequences:** Introduces the only outbound HTTP in the capture path, kept strictly asynchronous
-  to the write and bounded by a timeout.
+  to the write and bounded by a timeout. A failed fetch can be retried later without touching the
+  Message.
 
 <!-- @anchor decision:markdown-export-durability refs:term:export-bundle,term:raw-log,term:summary -->
 ### D-018 — Long-term durability is Markdown in git, not the database file
 - **Context:** A SQLite file on one host is a single point of failure in a format the group may not
   reach for in two years; the material is meant to be readable long after the bot stops running.
-- **Decision:** `/export` renders a Project to `projects/<name>/log.md` and `projects/<name>/summary.md`
-  for committing to a private repository. The Export bundle is plain Markdown, self-contained, with
-  authors and dates preserved and no dependency on Midden to be read.
+- **Decision:** `/export` writes a Project to `projects/<name>/log.md` and `projects/<name>/summary.md`
+  on disk, for committing to a private repository, and delivers the same two files in the chat. The
+  Export bundle is plain Markdown, self-contained, with authors, dates, Transcripts and Link previews
+  preserved and no dependency on Midden to be read.
 - **Consequences:** The export renderer is deterministic and testable with no model involved.
   Automating the commit depends on an unresolved decision about the target repository.
 
@@ -208,12 +211,12 @@
 - **Consequences:** Gives an objective measure for comparing prompt revisions and, later, providers.
   The corpus contains only invented content and invented Authors, per D-016.
 
-<!-- @anchor decision:voice-deferred refs:term:message,term:capture -->
+<!-- @anchor decision:voice-deferred refs:term:message,term:capture,term:transcript -->
 ### D-020 — Voice is out of the first milestone, but its schema ships from the first migration
 - **Context:** Voice raises capture frequency materially, since ideas arrive while walking, but it adds
   a transcription dependency to the riskiest part of the system.
-- **Decision:** `source` and `raw_audio_path` exist in the schema from the first migration; the voice
-  handler is a separate later task. Until then only `source = 'text'` is written.
+- **Decision:** `source`, `raw_audio_path` and the Transcript table exist in the schema from the first
+  migration; the voice handler is a separate later task. Until then only `source = 'text'` is written.
 - **Consequences:** Adding voice needs no migration and no change to the Raw log contract. Transcription
   provider and audio retention remain unresolved and are recorded as open questions.
 
@@ -258,3 +261,82 @@
   Raw log write path, migrations or secret handling.
 - **Consequences:** History stays readable as a list of units of work, and the high-risk surfaces are
   named explicitly rather than judged case by case.
+
+<!-- @anchor decision:transcript-as-derivative refs:term:transcript,term:message,term:derivative,term:capture -->
+### D-025 — A voice Message's transcript is a Derivative, never a rewrite of the Message
+- **Context:** Voice capture collides head-on with two settled rules. Transcribing before the insert is
+  forbidden, because Capture may not depend on a model (D-003). Transcribing after the insert and
+  writing the result into the Message's text is forbidden, because the Raw log is append-only (D-001).
+  Taken together they leave voice with no legal write path, so the rule that resolves them must be
+  stated rather than left to whoever implements the handler.
+- **Decision:** A voice Message is inserted immediately with `source = 'voice'` and its audio path, and
+  its text left empty. Transcription runs afterwards and stores a Transcript row keyed to that Message.
+  The shared Message renderer substitutes the Transcript wherever it exists, so every prompt, command
+  and Export bundle sees a voice Message exactly as it would see a typed one.
+- **Consequences:** Re-transcribing with a better model later is a Derivative rebuild, not history
+  rewriting — which is also what makes keeping the audio worth its disk. A Message with neither text nor
+  Transcript renders as an explicit "not transcribed yet" marker rather than as an empty line.
+
+<!-- @anchor decision:undo-window refs:term:undo-window,term:hidden,term:compact,term:message -->
+### D-026 — `/undo` is confined to the messages written since the last Compact
+- **Context:** Hiding a Message removes it from the Raw log, but a Message already absorbed into a
+  frozen Compact remains inside that Compact's text, and every later Summary is built from Compacts. So
+  hiding an old Message would produce a half-deletion: gone from the log, still present in every
+  document derived from it — the most misleading of the available outcomes.
+- **Decision:** `/undo` acts only within the Undo window — Messages written after the last Compact of
+  their Project. A request outside the window is refused with an explanation, and neither the Message
+  nor the Compact is touched.
+- **Consequences:** The guarantee "hidden means absent from every prompt" holds exactly and provably.
+  The window is a natural consequence of frozen Compacts (D-005) rather than an extra rule, and it is
+  wide in practice: compaction only happens on a Summary request, so the recent tail is almost always
+  still undoable.
+
+<!-- @anchor decision:manual-pending-replay refs:term:manual-pending,term:manual-driver,term:llm-driver -->
+### D-027 — Manual work is re-run after `/paste`, not suspended and resumed
+- **Context:** The driver seam is a single call, `complete(prompt) -> str`. A human answer arrives
+  minutes or hours later, possibly after a restart, by which time the call stack that was waiting no
+  longer exists. Keeping the seam single-shot and claiming the pipeline "resumes" would be a promise no
+  code could keep.
+- **Decision:** The Manual driver answers from storage when the prompt already has a stored answer, and
+  raises Manual pending otherwise. The command that triggered it reports the sequence number and stops.
+  `/paste` stores the answer against its prompt and then re-runs the original command, which rebuilds
+  the same prompt and this time receives the stored answer.
+- **Consequences:** The Protocol stays exactly one method, nothing is held in memory across a restart,
+  and prompt building must be deterministic and free of side effects, since it is re-executed. A
+  multi-call operation such as compacting several weeks surfaces one prompt at a time, each `/paste`
+  advancing it by one step — slower, but honest and restart-proof.
+
+<!-- @anchor decision:pending-capture refs:term:pending-capture,term:capture,term:current-project -->
+### D-028 — A thought sent with no Current project is held, never dropped
+- **Context:** Capture is the one path whose failure loses data outright. Refusing a Message because no
+  Project is selected — precisely when a new user first writes — discards exactly what the product
+  exists to keep.
+- **Decision:** A Message from a user with no Current project is stored as a Pending capture with its
+  original timestamp, and the user is asked to pick or create a Project. On the next `/use` or `/new`
+  that user's Pending captures are written into the Raw log with the timestamps they arrived with, in
+  arrival order, and the user is told how many were filed.
+- **Consequences:** The first message a new user ever sends survives their onboarding. Pending captures
+  belong to no Project yet, so they are held in their own table and are not part of any Raw log until
+  filed.
+
+<!-- @anchor decision:project-terms-feed-prompts refs:term:project-term,term:summary,term:compact -->
+### D-029 — The Project-term lexicon is fed back into every analytic prompt
+- **Context:** Extracting the group's private vocabulary is only worth doing if something reads it.
+  Stored and never used, it is write-only work; used, it is what stops a model from silently
+  misreading "that approach with the middle layer" a year after the phrase was coined.
+- **Decision:** Every analytic prompt — Summary, Compact, Gaps and the derived views — is prefixed with
+  the Project's known terms and their meanings. The lexicon also appears in the Export bundle.
+- **Consequences:** Term extraction and prompt assembly are coupled by contract, so a term's meaning
+  changing changes later documents. The preamble is bounded, since a Project's vocabulary is small
+  compared with its log.
+
+<!-- @anchor decision:project-archival refs:term:project -->
+### D-030 — A Project is archived, never deleted, and archiving only hides it from the picker
+- **Context:** The `archived` status exists in the data model with no way to reach it and no stated
+  effect, which is exactly the kind of half-specified flag that later gets interpreted three different
+  ways.
+- **Decision:** `/archive` sets the current Project to `archived`. An archived Project is hidden from
+  the `/use` picker and skipped by lazy compaction; its Raw log, Compacts and Summaries remain intact
+  and readable, and naming it explicitly still works. Nothing is deleted, and archiving is reversible.
+- **Consequences:** After a year of dead ends the picker stays short without any data being lost, which
+  matters because a dead end plus its reason is precisely what section 9 of a Summary is for.

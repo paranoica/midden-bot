@@ -31,7 +31,7 @@
       "id": "T002",
       "title": "Config module: environment parsing, whitelist roster, fail-fast validation",
       "sprint": "S1",
-      "status": "todo",
+      "status": "done",
       "dependencies": [
         "T001"
       ],
@@ -62,27 +62,37 @@
       "id": "T003",
       "title": "SQLite gateway and migration 001: full schema including deferred voice columns",
       "sprint": "S1",
-      "status": "todo",
+      "status": "done",
       "dependencies": [
         "T001"
       ],
       "spec_refs": {
+        "decision:link-enrichment": "711f38edc08391d5",
+        "decision:pending-capture": "8636f0f3b30d3df0",
         "decision:raw-log-immutable": "469da03af0235183",
         "decision:sqlite-single-file": "dffe091e73a72d3e",
-        "decision:voice-deferred": "509408228ea3794d",
+        "decision:transcript-as-derivative": "e8dc6daa9f55c24f",
+        "decision:voice-deferred": "963cc80ffc471af7",
         "term:capture": "684b3877e8815451",
+        "term:current-project": "dbd3a53448316f4f",
         "term:derivative": "a1bc5eca2387a4e8",
-        "term:hidden": "788fdc1b86c9e24d",
+        "term:hidden": "6396e01ed3ced119",
+        "term:link-capture": "5a62256c3802b08d",
+        "term:link-preview": "7b3c45edd25ea23d",
         "term:message": "04ffb13fdb58cb09",
+        "term:pending-capture": "eb8f87cb5a89eca2",
         "term:project": "e543dbc2802de42e",
-        "term:raw-log": "76865f7ebe9c6a22"
+        "term:raw-log": "76865f7ebe9c6a22",
+        "term:transcript": "a85098084a34eb15"
       },
       "acceptance": [
         "WHEN the process starts THEN pending migrations SHALL be applied in order and the applied set SHALL be recorded in the database",
         "WHEN the connection is opened THEN WAL mode and foreign key enforcement SHALL be enabled",
-        "WHEN migration 001 has run THEN tables for projects, messages, compacts, summaries, project terms, current-project pointers and manual requests SHALL exist",
+        "WHEN migration 001 has run THEN tables for projects, messages, compacts, summaries, project terms, current-project pointers, manual requests, transcripts, link previews and pending captures SHALL exist",
         "WHEN the messages table is created THEN it SHALL carry source and raw_audio_path columns even though voice capture is not yet implemented",
-        "WHEN a project name is inserted that differs from an existing one only by case THEN the insert SHALL be rejected"
+        "WHEN a project name is inserted that differs from an existing one only by case THEN the insert SHALL be rejected",
+        "WHEN any code attempts to delete a message row or update its text, author, timestamp, project or source THEN the database itself SHALL abort the statement",
+        "WHEN any code attempts to update or delete a compact whose frozen flag is set THEN the database itself SHALL abort the statement"
       ],
       "verify": {
         "kind": "test",
@@ -101,7 +111,7 @@
       "id": "T004",
       "title": "Repositories for projects, messages and the current-project pointer",
       "sprint": "S1",
-      "status": "todo",
+      "status": "done",
       "dependencies": [
         "T003"
       ],
@@ -111,7 +121,7 @@
         "term:capture": "684b3877e8815451",
         "term:current-project": "dbd3a53448316f4f",
         "term:derivative": "a1bc5eca2387a4e8",
-        "term:hidden": "788fdc1b86c9e24d",
+        "term:hidden": "6396e01ed3ced119",
         "term:message": "04ffb13fdb58cb09",
         "term:project": "e543dbc2802de42e",
         "term:raw-log": "76865f7ebe9c6a22"
@@ -135,7 +145,7 @@
       "id": "T005",
       "title": "Whitelist middleware: ignore every update from a non-whitelisted id",
       "sprint": "S1",
-      "status": "todo",
+      "status": "done",
       "dependencies": [
         "T002"
       ],
@@ -162,7 +172,7 @@
       "id": "T006",
       "title": "Capture handler: any non-command message lands in the raw log verbatim",
       "sprint": "S1",
-      "status": "todo",
+      "status": "done",
       "dependencies": [
         "T004",
         "T005"
@@ -171,17 +181,19 @@
         "decision:capture-never-blocks": "33376d702348e9e6",
         "decision:frictionless-capture": "3706c6ef5075f975",
         "decision:language-split": "608821f7e6dbae63",
+        "decision:pending-capture": "8636f0f3b30d3df0",
         "term:capture": "684b3877e8815451",
         "term:current-project": "dbd3a53448316f4f",
         "term:llm-driver": "5f882bb206344096",
         "term:message": "04ffb13fdb58cb09",
         "term:midden": "2edddf2f7daeb40b",
+        "term:pending-capture": "eb8f87cb5a89eca2",
         "term:raw-log": "76865f7ebe9c6a22"
       },
       "acceptance": [
         "WHEN a whitelisted user sends a message that is not a command THEN it SHALL be stored in that user's current project exactly as received, with its author and timestamp",
         "WHEN a message is captured THEN no model call and no network fetch SHALL occur before the database commit",
-        "WHEN a user with no current project set sends a message THEN the bot SHALL prompt them to choose a project in Russian and SHALL NOT guess one",
+        "WHEN a user with no current project set sends a message THEN the text SHALL be stored as a pending capture with its original timestamp and the user SHALL be asked in Russian to pick or create a project, and no project SHALL be guessed",
         "WHEN the configured LLM driver is unreachable THEN capture SHALL still succeed"
       ],
       "verify": {
@@ -191,7 +203,9 @@
       "files": [
         "midden/bot/capture.py",
         "midden/bot/texts.py",
-        "tests/test_capture.py"
+        "tests/test_capture.py",
+        "midden/pipeline/pending.py",
+        "tests/test_pending_capture.py"
       ],
       "effort": "M"
     },
@@ -199,23 +213,28 @@
       "id": "T007",
       "title": "Project commands: /new and /use with an inline project picker",
       "sprint": "S1",
-      "status": "todo",
+      "status": "done",
       "dependencies": [
         "T004",
         "T005"
       ],
       "spec_refs": {
         "decision:language-split": "608821f7e6dbae63",
+        "decision:pending-capture": "8636f0f3b30d3df0",
         "decision:per-user-current-project": "fcfd825742c08446",
+        "decision:project-archival": "32cc7becfe0d3a60",
         "term:capture": "684b3877e8815451",
         "term:current-project": "dbd3a53448316f4f",
         "term:midden": "2edddf2f7daeb40b",
+        "term:pending-capture": "eb8f87cb5a89eca2",
         "term:project": "e543dbc2802de42e"
       },
       "acceptance": [
         "WHEN a user issues /new with a name THEN a project SHALL be created and SHALL become that user's current project",
         "WHEN a user issues /new with a name that already exists ignoring case THEN the bot SHALL refuse and SHALL NOT create a duplicate",
-        "WHEN a user issues /use THEN an inline keyboard of existing projects SHALL be shown and selecting one SHALL switch only that user's current project"
+        "WHEN a user issues /use THEN an inline keyboard of existing projects SHALL be shown and selecting one SHALL switch only that user's current project",
+        "WHEN a user selects or creates a project and has pending captures THEN those SHALL be written into that project's raw log in arrival order with their original timestamps and the user SHALL be told how many were filed",
+        "WHEN a user issues /archive THEN the current project SHALL become archived, SHALL disappear from the /use picker and SHALL keep every message, compact and summary intact"
       ],
       "verify": {
         "kind": "test",
@@ -240,9 +259,9 @@
         "decision:llm-driver-seam": "f6f9fe19e60b670f",
         "decision:model-tiering": "68124323e9f3593f",
         "term:fake-driver": "0e2bcb5c20d015f9",
-        "term:fixture": "91fc09e22b72f345",
+        "term:fixture": "531821e7b61ca6ee",
         "term:llm-driver": "5f882bb206344096",
-        "term:manual-driver": "4ef2f61f5b14222a",
+        "term:manual-driver": "4e188a30bee5f10a",
         "term:model-tier": "a48558daa737fdfa"
       },
       "acceptance": [
@@ -275,19 +294,33 @@
       ],
       "spec_refs": {
         "decision:authorship-in-prompt": "8b86ba7c5e2a01bc",
+        "decision:contradiction-first": "ee7b458f5ddc7efa",
         "decision:fixed-summary-schema": "575ae0c1ada2d08b",
         "decision:language-split": "608821f7e6dbae63",
+        "decision:model-tiering": "68124323e9f3593f",
+        "decision:transcript-as-derivative": "e8dc6daa9f55c24f",
         "term:author": "3d86b63da20dc3a3",
+        "term:capture": "684b3877e8815451",
+        "term:contradiction": "331220da426b0c40",
+        "term:derivative": "a1bc5eca2387a4e8",
+        "term:discarded-option": "d6da148f270f17c4",
+        "term:llm-driver": "5f882bb206344096",
         "term:message": "04ffb13fdb58cb09",
         "term:midden": "2edddf2f7daeb40b",
+        "term:model-tier": "a48558daa737fdfa",
         "term:summary": "9b5cfeab77af5164",
-        "term:summary-schema": "49beff8ae0b0b836"
+        "term:summary-schema": "49beff8ae0b0b836",
+        "term:transcript": "a85098084a34eb15"
       },
       "acceptance": [
         "WHEN messages are rendered for any prompt THEN each SHALL appear with its author nickname and date through one shared renderer",
         "WHEN the summary prompt is built THEN it SHALL instruct the model in English to produce all nine schema sections in fixed order in Russian",
         "WHEN a section has no material THEN the prompt SHALL require the section to be emitted as explicitly empty rather than omitted",
-        "WHEN a hidden message exists in the project THEN it SHALL NOT appear in any assembled prompt"
+        "WHEN a hidden message exists in the project THEN it SHALL NOT appear in any assembled prompt",
+        "WHEN the summary prompt is built THEN section 8 SHALL require both sides of every contradiction to be quoted with their dates and authors rather than paraphrased, and section 9 SHALL require each discarded option to carry the reason it was rejected",
+        "WHEN a summary is requested THEN the call SHALL declare the analytic tier",
+        "WHEN a voice message has a transcript THEN the shared renderer SHALL render the transcript in its place, and a message with neither text nor transcript SHALL render as an explicit not-transcribed marker",
+        "WHEN the same database state is rendered twice THEN the assembled prompt SHALL be byte-identical and SHALL contain no wall-clock value"
       ],
       "verify": {
         "kind": "test",
@@ -303,7 +336,7 @@
     },
     {
       "id": "T010",
-      "title": "/sum over the full raw log, stored as a summary version",
+      "title": "/sum over the full raw log as an interim walking skeleton, stored as a summary version",
       "sprint": "S1",
       "status": "todo",
       "dependencies": [
@@ -321,7 +354,7 @@
         "term:summary-schema": "49beff8ae0b0b836"
       },
       "acceptance": [
-        "WHEN a user issues /sum THEN a summary SHALL be produced from the current project's full raw log and delivered in the chat",
+        "WHEN a user issues /sum before compaction exists THEN a summary SHALL be produced from the current project's full raw log and delivered in the chat, this whole-log input being interim and superseded by T019",
         "WHEN a summary is produced THEN it SHALL be stored as a new version recording its creation time, the highest message id it covered and the model identifier",
         "WHEN /sum is issued for a project with no messages THEN the bot SHALL say so and SHALL NOT call the model"
       ],
@@ -333,7 +366,9 @@
         "midden/pipeline/summary.py",
         "midden/bot/summary.py",
         "midden/db/repositories.py",
-        "tests/test_sum.py"
+        "tests/test_sum.py",
+        "midden/bot/texts.py",
+        "midden/bot/app.py"
       ],
       "effort": "M"
     },
@@ -378,11 +413,13 @@
         "T001"
       ],
       "spec_refs": {
+        "decision:commit-and-review-discipline": "0ab0d7a1f84be5a0",
         "decision:python-toolchain": "e04417d74140e6e3"
       },
       "acceptance": [
         "WHEN a pull request is opened THEN CI SHALL run lint, format check, type check and tests and report a status check",
-        "WHEN the spec gate workflow runs THEN it SHALL fail the build on any CRITICAL finding from the deterministic spec analysis"
+        "WHEN the spec gate workflow runs THEN it SHALL fail the build on any CRITICAL finding from the deterministic spec analysis",
+        "WHEN a commit message on a pull request does not match the single-line action(scope): description form, or carries a co-authorship trailer, THEN CI SHALL fail"
       ],
       "verify": {
         "kind": "manual",
@@ -390,7 +427,8 @@
       },
       "files": [
         ".github/workflows/ci.yml",
-        ".github/workflows/spec-gate.yml"
+        ".github/workflows/spec-gate.yml",
+        "tools/check_commits.py"
       ],
       "effort": "S"
     },
@@ -405,16 +443,19 @@
       ],
       "spec_refs": {
         "decision:llm-driver-seam": "f6f9fe19e60b670f",
-        "decision:manual-driver-workflow": "b6d7bc6abd097a18",
+        "decision:manual-driver-workflow": "63bde15e53227743",
+        "decision:manual-pending-replay": "a82e46f8720c8b29",
         "term:fake-driver": "0e2bcb5c20d015f9",
-        "term:fixture": "91fc09e22b72f345",
+        "term:fixture": "531821e7b61ca6ee",
         "term:llm-driver": "5f882bb206344096",
-        "term:manual-driver": "4ef2f61f5b14222a"
+        "term:manual-driver": "4e188a30bee5f10a",
+        "term:manual-pending": "14fbcc4ebe0d92dc"
       },
       "acceptance": [
-        "WHEN the Manual driver receives a prompt THEN it SHALL write the prompt to prompts/out_NNN.txt with a monotonic sequence number and deliver it to the operator",
-        "WHEN a prompt is issued THEN a pending request row SHALL be persisted so it survives a process restart",
-        "WHEN the operator is notified THEN the message SHALL state the sequence number needed to answer it"
+        "WHEN the Manual driver is handed a prompt whose hash already has a stored answer THEN it SHALL return that answer without writing a new request",
+        "WHEN the Manual driver is handed a prompt with no stored answer THEN it SHALL write the prompt to prompts/out_NNN.txt with a monotonic sequence number, persist a pending request carrying the prompt hash, deliver it to the operator with that sequence number, and raise manual pending",
+        "WHEN manual pending is raised THEN the triggering command SHALL report the sequence number in Russian and stop, and nothing SHALL be held in memory awaiting the answer",
+        "WHEN the process restarts THEN a pending request SHALL still be answerable"
       ],
       "verify": {
         "kind": "test",
@@ -423,7 +464,8 @@
       "files": [
         "midden/llm/manual.py",
         "midden/db/repositories.py",
-        "tests/test_manual_driver.py"
+        "tests/test_manual_driver.py",
+        "midden/bot/texts.py"
       ],
       "effort": "M"
     },
@@ -437,15 +479,18 @@
         "T010"
       ],
       "spec_refs": {
-        "decision:manual-driver-workflow": "b6d7bc6abd097a18",
-        "term:fixture": "91fc09e22b72f345",
+        "decision:manual-driver-workflow": "63bde15e53227743",
+        "decision:manual-pending-replay": "a82e46f8720c8b29",
+        "term:fixture": "531821e7b61ca6ee",
         "term:llm-driver": "5f882bb206344096",
-        "term:manual-driver": "4ef2f61f5b14222a"
+        "term:manual-driver": "4e188a30bee5f10a",
+        "term:manual-pending": "14fbcc4ebe0d92dc"
       },
       "acceptance": [
-        "WHEN the operator issues /paste with a sequence number and a response THEN the response SHALL be stored exactly where an API response would have been stored and the pipeline SHALL continue from that point",
+        "WHEN the operator issues /paste with a sequence number and a response THEN the response SHALL be stored against that request's prompt hash and the command that raised it SHALL be re-run",
+        "WHEN the command is re-run THEN it SHALL rebuild the identical prompt, receive the stored answer and complete, producing an artifact indistinguishable from one produced by a real provider driver",
         "WHEN /paste names an unknown or already answered sequence number THEN the bot SHALL refuse and SHALL NOT overwrite an existing response",
-        "WHEN a response is accepted THEN the resulting artifact SHALL be indistinguishable from one produced by a real provider driver"
+        "WHEN an operation needs several model calls THEN each /paste SHALL advance it by exactly one call and the next pending prompt SHALL be reported"
       ],
       "verify": {
         "kind": "test",
@@ -454,7 +499,9 @@
       "files": [
         "midden/bot/paste.py",
         "midden/llm/manual.py",
-        "tests/test_paste.py"
+        "tests/test_paste.py",
+        "midden/bot/texts.py",
+        "midden/bot/app.py"
       ],
       "effort": "M"
     },
@@ -472,15 +519,16 @@
         "term:compact": "7e3549da1b15fcec",
         "term:contradiction": "331220da426b0c40",
         "term:fake-driver": "0e2bcb5c20d015f9",
-        "term:fixture": "91fc09e22b72f345",
+        "term:fixture": "531821e7b61ca6ee",
         "term:llm-driver": "5f882bb206344096",
-        "term:manual-driver": "4ef2f61f5b14222a",
+        "term:manual-driver": "4e188a30bee5f10a",
         "term:synthetic-corpus": "ee68be2091d56681"
       },
       "acceptance": [
-        "WHEN the Replay driver receives a prompt matching a stored fixture THEN it SHALL return the recorded response without a network call",
+        "WHEN the Replay driver receives a prompt whose exact SHA-256 matches a stored fixture THEN it SHALL return the recorded response without a network call",
         "WHEN the Replay driver receives a prompt with no matching fixture THEN it SHALL fail loudly rather than fabricate a response",
-        "WHEN a fixture is recorded THEN it SHALL contain no real Telegram id, nickname, token or key"
+        "WHEN a fixture is recorded THEN it SHALL contain no real Telegram id, nickname, token or key",
+        "WHEN a prompt differs from a fixture by any byte THEN it SHALL be treated as a miss and SHALL NOT replay a near-matching response"
       ],
       "verify": {
         "kind": "test",
@@ -507,7 +555,7 @@
         "term:author": "3d86b63da20dc3a3",
         "term:compact": "7e3549da1b15fcec",
         "term:contradiction": "331220da426b0c40",
-        "term:fixture": "91fc09e22b72f345",
+        "term:fixture": "531821e7b61ca6ee",
         "term:synthetic-corpus": "ee68be2091d56681",
         "term:whitelist": "40590dc62870d99a"
       },
@@ -535,6 +583,7 @@
       "status": "todo",
       "dependencies": [
         "T016",
+        "T015",
         "T014"
       ],
       "spec_refs": {
@@ -543,7 +592,7 @@
         "term:compact": "7e3549da1b15fcec",
         "term:contradiction": "331220da426b0c40",
         "term:discarded-option": "d6da148f270f17c4",
-        "term:fixture": "91fc09e22b72f345",
+        "term:fixture": "531821e7b61ca6ee",
         "term:model-tier": "a48558daa737fdfa",
         "term:summary-schema": "49beff8ae0b0b836",
         "term:synthetic-corpus": "ee68be2091d56681"
@@ -551,7 +600,8 @@
       "acceptance": [
         "WHEN the harness runs a prompt against the synthetic corpus THEN it SHALL report how many planted contradictions and discarded options the output recovered",
         "WHEN two prompt revisions are scored THEN their recall SHALL be directly comparable on the same corpus",
-        "WHEN a produced summary omits a section or reorders sections THEN the harness SHALL report a schema violation"
+        "WHEN a produced summary omits a section or reorders sections THEN the harness SHALL report a schema violation",
+        "WHEN the harness scores a prompt revision THEN it SHALL run against recorded fixtures so the run is offline and deterministic, and a prompt with no fixture SHALL be reported as unscored rather than skipped silently"
       ],
       "verify": {
         "kind": "test",
@@ -573,19 +623,30 @@
         "T004"
       ],
       "spec_refs": {
+        "decision:contradiction-first": "ee7b458f5ddc7efa",
         "decision:frozen-compacts": "00203010ec6c5af0",
+        "decision:model-tiering": "68124323e9f3593f",
+        "decision:project-terms-feed-prompts": "90c369ff53a6ffbd",
         "decision:two-tier-summarization": "631c6f59318285f0",
         "term:compact": "7e3549da1b15fcec",
+        "term:contradiction": "331220da426b0c40",
         "term:derivative": "a1bc5eca2387a4e8",
+        "term:discarded-option": "d6da148f270f17c4",
         "term:iso-week": "b7f1c7725d5ae073",
+        "term:llm-driver": "5f882bb206344096",
+        "term:model-tier": "a48558daa737fdfa",
+        "term:project-term": "9f384d8d379b3a15",
         "term:raw-log": "76865f7ebe9c6a22",
-        "term:summary": "9b5cfeab77af5164"
+        "term:summary": "9b5cfeab77af5164",
+        "term:summary-schema": "49beff8ae0b0b836"
       },
       "acceptance": [
         "WHEN a complete ISO week of a project is compacted THEN one compact SHALL be written recording the period, the message id range and frozen state",
         "WHEN the compact prompt is built THEN it SHALL ask for decisions, forks, rejected options and open threads rather than a retelling",
         "WHEN a compact already exists for a project and ISO week THEN no code path SHALL update, delete or regenerate it",
-        "WHEN the current incomplete ISO week is considered THEN it SHALL NOT be compacted"
+        "WHEN the current incomplete ISO week is considered THEN it SHALL NOT be compacted",
+        "WHEN a compact is requested THEN the call SHALL declare the analytic tier",
+        "WHEN any analytic prompt is built THEN it SHALL be prefixed with the project's known terms and their meanings"
       ],
       "verify": {
         "kind": "test",
@@ -704,18 +765,26 @@
       ],
       "spec_refs": {
         "decision:authorship-in-prompt": "8b86ba7c5e2a01bc",
-        "decision:markdown-export-durability": "b9808b50da04d5c5",
+        "decision:markdown-export-durability": "fb59b11803c54a0c",
+        "decision:project-terms-feed-prompts": "90c369ff53a6ffbd",
+        "decision:transcript-as-derivative": "e8dc6daa9f55c24f",
         "term:author": "3d86b63da20dc3a3",
+        "term:capture": "684b3877e8815451",
+        "term:compact": "7e3549da1b15fcec",
+        "term:derivative": "a1bc5eca2387a4e8",
         "term:export-bundle": "1a8a899c17b8320d",
         "term:message": "04ffb13fdb58cb09",
+        "term:project-term": "9f384d8d379b3a15",
         "term:raw-log": "76865f7ebe9c6a22",
-        "term:summary": "9b5cfeab77af5164"
+        "term:summary": "9b5cfeab77af5164",
+        "term:transcript": "a85098084a34eb15"
       },
       "acceptance": [
-        "WHEN a user issues /export THEN the bot SHALL deliver a Markdown log of the project and its latest summary as files",
+        "WHEN a user issues /export THEN the bundle SHALL be written to projects/<name>/log.md and projects/<name>/summary.md on disk and the same two files SHALL be delivered in the chat",
         "WHEN the log is rendered THEN every message SHALL carry its author and date and hidden messages SHALL be excluded",
         "WHEN the same project is exported twice with no new messages THEN the rendered files SHALL be byte-identical",
-        "WHEN the export renders THEN no model call SHALL be made"
+        "WHEN the export renders THEN no model call SHALL be made",
+        "WHEN the bundle is rendered THEN transcripts, link previews and the project term lexicon SHALL be included so the Markdown is readable without Midden"
       ],
       "verify": {
         "kind": "test",
@@ -724,7 +793,9 @@
       "files": [
         "midden/export/markdown.py",
         "midden/bot/export.py",
-        "tests/test_export.py"
+        "tests/test_export.py",
+        "midden/bot/texts.py",
+        "midden/bot/app.py"
       ],
       "effort": "M"
     },
@@ -739,17 +810,21 @@
       "spec_refs": {
         "decision:language-split": "608821f7e6dbae63",
         "decision:raw-log-immutable": "469da03af0235183",
+        "decision:undo-window": "004b4447a1429458",
+        "term:compact": "7e3549da1b15fcec",
         "term:derivative": "a1bc5eca2387a4e8",
-        "term:hidden": "788fdc1b86c9e24d",
+        "term:hidden": "6396e01ed3ced119",
         "term:message": "04ffb13fdb58cb09",
         "term:midden": "2edddf2f7daeb40b",
-        "term:raw-log": "76865f7ebe9c6a22"
+        "term:raw-log": "76865f7ebe9c6a22",
+        "term:undo-window": "985397f45ac32ec0"
       },
       "acceptance": [
         "WHEN a user issues /log with a count THEN the bot SHALL show that many most recent non-hidden messages of the current project with authors and dates",
         "WHEN a user issues /find with a term THEN the bot SHALL return matching non-hidden messages of the current project",
-        "WHEN a user issues /undo THEN their own most recent message SHALL be marked hidden and the row SHALL remain in the database",
-        "WHEN /undo is issued and the user has no message in the current project THEN the bot SHALL say so and change nothing"
+        "WHEN a user issues /undo and their most recent message lies within the undo window THEN it SHALL be marked hidden and the row SHALL remain in the database",
+        "WHEN /undo is issued and the user has no message in the current project THEN the bot SHALL say so and change nothing",
+        "WHEN a user issues /undo for a message already absorbed into a frozen compact THEN the bot SHALL refuse in Russian, explain that the message is already compacted, and change neither the message nor the compact"
       ],
       "verify": {
         "kind": "test",
@@ -757,7 +832,9 @@
       },
       "files": [
         "midden/bot/log_commands.py",
-        "tests/test_log_commands.py"
+        "tests/test_log_commands.py",
+        "midden/bot/texts.py",
+        "midden/bot/app.py"
       ],
       "effort": "M"
     },
@@ -772,16 +849,19 @@
       "spec_refs": {
         "decision:contradiction-first": "ee7b458f5ddc7efa",
         "decision:fixed-summary-schema": "575ae0c1ada2d08b",
+        "decision:project-terms-feed-prompts": "90c369ff53a6ffbd",
+        "term:compact": "7e3549da1b15fcec",
         "term:contradiction": "331220da426b0c40",
         "term:discarded-option": "d6da148f270f17c4",
         "term:model-tier": "a48558daa737fdfa",
+        "term:project-term": "9f384d8d379b3a15",
         "term:summary": "9b5cfeab77af5164",
         "term:summary-schema": "49beff8ae0b0b836"
       },
       "acceptance": [
         "WHEN a user issues /q THEN the bot SHALL list the open questions of the current project and who raised each",
         "WHEN a user issues /team THEN the bot SHALL list the roles the described scope implies and which are unfilled",
-        "WHEN a user issues /pitch THEN the bot SHALL produce a pitch-shaped condensation of the current project",
+        "WHEN a user issues /pitch THEN the bot SHALL produce a fixed pitch artifact containing the problem, the solution, who it is for, what is already decided and what is still open, drawn from schema sections 1, 2, 3, 5 and 7, and SHALL state a section as empty rather than inventing material for it",
         "WHEN any of these commands runs THEN it SHALL reuse the two-tier assembled input rather than re-reading the whole raw log"
       ],
       "verify": {
@@ -791,7 +871,9 @@
       "files": [
         "midden/prompts/views.py",
         "midden/bot/views.py",
-        "tests/test_derived_views.py"
+        "tests/test_derived_views.py",
+        "midden/bot/texts.py",
+        "midden/bot/app.py"
       ],
       "effort": "M"
     },
@@ -805,18 +887,21 @@
       ],
       "spec_refs": {
         "decision:model-tiering": "68124323e9f3593f",
+        "decision:project-terms-feed-prompts": "90c369ff53a6ffbd",
         "decision:two-tier-summarization": "631c6f59318285f0",
         "term:compact": "7e3549da1b15fcec",
         "term:iso-week": "b7f1c7725d5ae073",
         "term:llm-driver": "5f882bb206344096",
         "term:model-tier": "a48558daa737fdfa",
+        "term:project-term": "9f384d8d379b3a15",
         "term:raw-log": "76865f7ebe9c6a22",
         "term:summary": "9b5cfeab77af5164"
       },
       "acceptance": [
         "WHEN a compact is written THEN project terms SHALL be extracted from the same week and stored with their meaning and first-seen message id",
         "WHEN a term already exists for a project THEN it SHALL NOT be duplicated and its first-seen message id SHALL NOT move later",
-        "WHEN term extraction runs THEN it SHALL use the cheap model tier"
+        "WHEN term extraction runs THEN it SHALL use the cheap model tier",
+        "WHEN an analytic prompt is assembled for a project THEN that project's term lexicon SHALL be present in the prompt preamble"
       ],
       "verify": {
         "kind": "test",
@@ -839,15 +924,17 @@
       ],
       "spec_refs": {
         "decision:capture-never-blocks": "33376d702348e9e6",
-        "decision:link-enrichment": "19d9928aea24513e",
+        "decision:link-enrichment": "711f38edc08391d5",
         "term:capture": "684b3877e8815451",
+        "term:derivative": "a1bc5eca2387a4e8",
         "term:link-capture": "5a62256c3802b08d",
+        "term:link-preview": "7b3c45edd25ea23d",
         "term:llm-driver": "5f882bb206344096",
         "term:message": "04ffb13fdb58cb09",
         "term:raw-log": "76865f7ebe9c6a22"
       },
       "acceptance": [
-        "WHEN a captured message contains a URL THEN the page title and opening paragraph SHALL be fetched after the commit and stored beside the message text",
+        "WHEN a captured message contains a URL THEN the page title and opening paragraph SHALL be fetched after the commit and stored as a link preview row keyed to that message, never written into the message text",
         "WHEN the fetch fails or times out THEN the failure SHALL be logged and the capture SHALL remain successful",
         "WHEN a prompt or export renders a message with link content THEN the fetched content SHALL be included rather than the bare URL"
       ],
@@ -857,8 +944,8 @@
       },
       "files": [
         "midden/pipeline/links.py",
-        "midden/db/migrations/002_link_content.sql",
-        "tests/test_link_capture.py"
+        "tests/test_link_capture.py",
+        "midden/bot/texts.py"
       ],
       "effort": "M"
     },
@@ -875,9 +962,9 @@
         "decision:llm-provider": "8817c58a037e78fd",
         "decision:model-tiering": "68124323e9f3593f",
         "term:fake-driver": "0e2bcb5c20d015f9",
-        "term:fixture": "91fc09e22b72f345",
+        "term:fixture": "531821e7b61ca6ee",
         "term:llm-driver": "5f882bb206344096",
-        "term:manual-driver": "4ef2f61f5b14222a",
+        "term:manual-driver": "4e188a30bee5f10a",
         "term:model-tier": "a48558daa737fdfa"
       },
       "acceptance": [
@@ -905,16 +992,21 @@
         "T027"
       ],
       "spec_refs": {
-        "decision:audio-retention": "4af0666195d667ed",
+        "decision:audio-retention": "c53e645e008ba03e",
+        "decision:transcript-as-derivative": "e8dc6daa9f55c24f",
         "decision:transcription-provider": "f65a1d3ac1c86c7a",
-        "decision:voice-deferred": "509408228ea3794d",
+        "decision:voice-deferred": "963cc80ffc471af7",
         "term:capture": "684b3877e8815451",
-        "term:message": "04ffb13fdb58cb09"
+        "term:derivative": "a1bc5eca2387a4e8",
+        "term:message": "04ffb13fdb58cb09",
+        "term:transcript": "a85098084a34eb15"
       },
       "acceptance": [
-        "WHEN a whitelisted user sends a voice message THEN the audio SHALL be stored and the message row SHALL be written with source voice",
-        "WHEN transcription completes THEN the transcript SHALL become the message text and SHALL be indistinguishable downstream from a typed message",
-        "WHEN transcription fails THEN the message SHALL remain in the log with its audio path so it can be retried"
+        "WHEN a whitelisted user sends a voice message THEN the audio SHALL be stored and the message row SHALL be inserted immediately with source voice, an audio path and empty text, before any transcription runs",
+        "WHEN transcription completes THEN the result SHALL be stored as a transcript row keyed to that message and the message row SHALL NOT be updated",
+        "WHEN a transcript exists THEN every prompt, command and export SHALL render the message exactly as it would render a typed one",
+        "WHEN transcription fails THEN the message SHALL remain in the log with its audio path so it can be retried",
+        "WHEN audio has been transcribed THEN it SHALL be retained or deleted according to the resolved retention decision, and the applied rule SHALL be documented"
       ],
       "verify": {
         "kind": "test",
@@ -923,7 +1015,9 @@
       "files": [
         "midden/bot/voice.py",
         "midden/pipeline/transcribe.py",
-        "tests/test_voice.py"
+        "tests/test_voice.py",
+        "midden/bot/texts.py",
+        "midden/bot/app.py"
       ],
       "effort": "L"
     },
@@ -937,9 +1031,10 @@
         "T022"
       ],
       "spec_refs": {
+        "decision:audio-retention": "c53e645e008ba03e",
         "decision:deploy-target": "1016c90da962241d",
-        "decision:export-git-remote": "8a74c4b7be8972a1",
-        "decision:markdown-export-durability": "b9808b50da04d5c5",
+        "decision:export-git-remote": "b01b4e2a6bfe8c64",
+        "decision:markdown-export-durability": "fb59b11803c54a0c",
         "term:export-bundle": "1a8a899c17b8320d",
         "term:raw-log": "76865f7ebe9c6a22",
         "term:summary": "9b5cfeab77af5164"
@@ -947,7 +1042,9 @@
       "acceptance": [
         "WHEN the bot is deployed to the chosen target THEN it SHALL run unattended with its environment supplied out of band and its data on persistent storage",
         "WHEN a backup runs THEN the database file and the current export bundles SHALL be captured and the procedure to restore them SHALL be documented",
-        "WHEN the deployment is inspected THEN no secret SHALL be present in any tracked file"
+        "WHEN the deployment is inspected THEN no secret SHALL be present in any tracked file",
+        "WHEN the export git remote decision is resolved THEN export bundles SHALL be committed to that repository by the agreed actor, or the decision SHALL record that the commit stays manual",
+        "WHEN a backup runs THEN it SHALL state explicitly whether voice audio is included, consistent with the resolved retention decision"
       ],
       "verify": {
         "kind": "manual",
