@@ -105,3 +105,38 @@ def test_file_pending_returns_zero_when_nothing_is_held(repositories: Repositori
     project = create_project(repositories, ALPHA, "midden").project
 
     assert file_pending(repositories, ALPHA, project.id) == 0
+
+
+def test_voice_arriving_before_any_project_is_held_with_its_audio(
+    repositories: Repositories,
+) -> None:
+    result = capture_text(
+        repositories,
+        ALPHA,
+        "alpha",
+        "",
+        source=MessageSource.VOICE,
+        raw_audio_path="audio/1.ogg",
+    )
+
+    assert result.held is True
+    held = repositories.pending.list_for(ALPHA)
+    assert [(item.source, item.raw_audio_path) for item in held] == [
+        (MessageSource.VOICE, "audio/1.ogg")
+    ]
+
+
+def test_held_voice_is_filed_as_voice(repositories: Repositories) -> None:
+    capture_text(
+        repositories,
+        ALPHA,
+        "alpha",
+        "",
+        source=MessageSource.VOICE,
+        raw_audio_path="audio/1.ogg",
+    )
+
+    result = create_project(repositories, ALPHA, "midden")
+    log = repositories.messages.raw_log(result.project.id)
+
+    assert [(m.source, m.raw_audio_path) for m in log] == [(MessageSource.VOICE, "audio/1.ogg")]

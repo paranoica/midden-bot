@@ -49,6 +49,8 @@ class PendingCapture:
     user_id: int
     author: str
     text: str
+    source: MessageSource
+    raw_audio_path: str | None
     ts: str
 
 
@@ -81,11 +83,14 @@ def _message(row: sqlite3.Row) -> Message:
 
 
 def _pending(row: sqlite3.Row) -> PendingCapture:
+    audio = row["raw_audio_path"]
     return PendingCapture(
         id=int(row["id"]),
         user_id=int(row["user_id"]),
         author=str(row["author"]),
         text=str(row["text"]),
+        source=MessageSource(str(row["source"])),
+        raw_audio_path=None if audio is None else str(audio),
         ts=str(row["ts"]),
     )
 
@@ -251,11 +256,20 @@ class PendingCaptureRepository:
     def __init__(self, database: Database) -> None:
         self.database = database
 
-    def add(self, user_id: int, author: str, text: str, ts: str | None = None) -> PendingCapture:
+    def add(
+        self,
+        user_id: int,
+        author: str,
+        text: str,
+        ts: str | None = None,
+        source: MessageSource = MessageSource.TEXT,
+        raw_audio_path: str | None = None,
+    ) -> PendingCapture:
         with self.database.transaction() as connection:
             cursor = connection.execute(
-                "INSERT INTO pending_captures (user_id, author, text, ts) VALUES (?, ?, ?, ?)",
-                (user_id, author, text, ts or utc_now()),
+                "INSERT INTO pending_captures (user_id, author, text, source, raw_audio_path, ts) "
+                "VALUES (?, ?, ?, ?, ?, ?)",
+                (user_id, author, text, source.value, raw_audio_path, ts or utc_now()),
             )
             row = connection.execute(
                 "SELECT * FROM pending_captures WHERE id = ?", (cursor.lastrowid,)

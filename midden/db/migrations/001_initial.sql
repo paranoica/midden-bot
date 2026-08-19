@@ -89,15 +89,20 @@ CREATE TABLE current_projects (
 CREATE TABLE manual_requests (
     seq INTEGER PRIMARY KEY AUTOINCREMENT,
     project_id INTEGER REFERENCES projects (id),
+    requester_id INTEGER NOT NULL,
     kind TEXT NOT NULL,
     tier TEXT NOT NULL CHECK (tier IN ('cheap', 'analytic')),
     prompt TEXT NOT NULL,
     prompt_hash TEXT NOT NULL,
+    pin_msg_id_to INTEGER NOT NULL DEFAULT 0,
+    pin_compact_ids TEXT NOT NULL DEFAULT '[]',
     status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'answered')),
     response TEXT,
+    model TEXT,
     created_at TEXT NOT NULL,
     answered_at TEXT,
-    CHECK (status = 'pending' OR response IS NOT NULL)
+    CHECK (status = 'pending' OR response IS NOT NULL),
+    CHECK (status = 'pending' OR model IS NOT NULL)
 );
 
 CREATE INDEX idx_manual_requests_hash ON manual_requests (prompt_hash);
@@ -125,7 +130,10 @@ CREATE TABLE pending_captures (
     user_id INTEGER NOT NULL,
     author TEXT NOT NULL,
     text TEXT NOT NULL,
-    ts TEXT NOT NULL
+    source TEXT NOT NULL DEFAULT 'text' CHECK (source IN ('text', 'voice')),
+    raw_audio_path TEXT,
+    ts TEXT NOT NULL,
+    CHECK (source = 'voice' OR raw_audio_path IS NULL)
 );
 
 CREATE INDEX idx_pending_captures_user ON pending_captures (user_id, id);
