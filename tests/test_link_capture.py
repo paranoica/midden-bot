@@ -1,7 +1,5 @@
 from __future__ import annotations
 
-from unittest.mock import patch
-
 import pytest
 
 from midden.bot.deps import Repositories
@@ -10,9 +8,11 @@ from midden.pipeline.links import (
     MAX_URLS_PER_MESSAGE,
     LinkContent,
     UnsafeUrlError,
+    build_public_resolver,
     enrich_message,
-    ensure_public,
+    ensure_public_url,
     extract_urls,
+    is_public,
     parse_content,
 )
 from midden.pipeline.projects import create_project
@@ -116,50 +116,84 @@ async def test_a_message_without_urls_triggers_no_fetch(repositories: Repositori
 
 
 @pytest.mark.parametrize(
-    "url",
+    "address",
     [
-        "http://127.0.0.1/x",
-        "http://localhost/x",
-        "http://[::1]/x",
-        "http://169.254.169.254/latest/meta-data/",
-        "http://10.0.0.5/x",
-        "http://192.168.1.1/x",
-        "http://172.16.0.1/x",
-        "http://0.0.0.0/x",
+        "127.0.0.1",
+        "::1",
+        "169.254.169.254",
+        "10.0.0.5",
+        "192.168.1.1",
+        "172.16.0.1",
+        "0.0.0.0",
+        "224.0.0.1",
+        "fc00::1",
     ],
 )
-def test_non_public_addresses_are_refused(url: str) -> None:
+def test_non_public_addresses_are_rejected(address: str) -> None:
+    assert is_public(address) is False
+
+
+@pytest.mark.parametrize("address", ["93.184.216.34", "8.8.8.8", "2606:2800:220:1::1"])
+def test_public_addresses_are_accepted(address: str) -> None:
+    assert is_public(address) is True
+
+
+@pytest.mark.parametrize(
+    "url", ["ftp://example.invalid/x", "file:///etc/passwd", "http:///nowhere"]
+)
+def test_unsupported_urls_are_refused(url: str) -> None:
     with pytest.raises(UnsafeUrlError):
-        ensure_public(url)
+        ensure_public_url(url)
 
 
-def test_a_public_address_passes() -> None:
-    with patch("midden.pipeline.links.socket.getaddrinfo") as resolve:
-        resolve.return_value = [(2, 1, 6, "", ("93.184.216.34", 0))]
+async def test_the_resolver_rejects_a_host_that_rebinds_to_a_private_address() -> None:
+    from aiohttp.abc import AbstractResolver
 
-        assert ensure_public("https://example.invalid/x") == "https://example.invalid/x"
+    resolver = build_public_resolver()
+    assert isinstance(resolver, AbstractResolver)
+
+    async def rebound(host: str, port: int = 0, family: int = 0) -> list[dict[str, object]]:
+        return [
+            {
+                "hostname": host,
+                "host": "10.0.0.7",
+                "port": port,
+                "family": family,
+                "proto": 0,
+                "flags": 0,
+            }
+        ]
+
+    resolver._inner.resolve = rebound  # type: ignore[attr-defined]
+    with pytest.raises(UnsafeUrlError, match="non-public address"):
+        await resolver.resolve("rebind.invalid")
+
+    await resolver.close()
 
 
-def test_a_host_resolving_to_a_private_address_is_refused() -> None:
-    with (
-        patch("midden.pipeline.links.socket.getaddrinfo") as resolve,
-        pytest.raises(UnsafeUrlError),
-    ):
-        resolve.return_value = [(2, 1, 6, "", ("10.0.0.7", 0))]
-        ensure_public("https://rebind.invalid/x")
+async def test_the_resolver_passes_a_public_address_through() -> None:
+    from aiohttp.abc import AbstractResolver
 
+    resolver = build_public_resolver()
+    assert isinstance(resolver, AbstractResolver)
 
-def test_a_host_that_does_not_resolve_is_refused() -> None:
-    with (
-        patch("midden.pipeline.links.socket.getaddrinfo", side_effect=OSError("nxdomain")),
-        pytest.raises(UnsafeUrlError, match="cannot resolve"),
-    ):
-        ensure_public("https://nowhere.invalid/x")
+    async def public(host: str, port: int = 0, family: int = 0) -> list[dict[str, object]]:
+        return [
+            {
+                "hostname": host,
+                "host": "93.184.216.34",
+                "port": port,
+                "family": family,
+                "proto": 0,
+                "flags": 0,
+            }
+        ]
 
+    resolver._inner.resolve = public  # type: ignore[attr-defined]
+    results = await resolver.resolve("example.invalid")
 
-def test_a_url_without_a_host_is_refused() -> None:
-    with pytest.raises(UnsafeUrlError):
-        ensure_public("http:///nowhere")
+    assert results[0]["host"] == "93.184.216.34"
+    await resolver.close()
 
 
 def test_only_a_bounded_number_of_urls_is_fetched(repositories: Repositories) -> None:

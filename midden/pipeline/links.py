@@ -76,33 +76,24 @@ def extract_urls(text: str) -> list[str]:
     return found
 
 
-def _reject_non_public(host: str) -> None:
-    try:
-        infos = socket.getaddrinfo(host, None)
-    except OSError as error:
-        raise UnsafeUrlError(f"cannot resolve {host}") from error
-
-    for info in infos:
-        address = ipaddress.ip_address(str(info[4][0]))
-        if (
-            address.is_private
-            or address.is_loopback
-            or address.is_link_local
-            or address.is_reserved
-            or address.is_multicast
-            or address.is_unspecified
-        ):
-            raise UnsafeUrlError(f"refusing to fetch a non-public address: {address}")
+def is_public(address: str) -> bool:
+    parsed = ipaddress.ip_address(address)
+    return not (
+        parsed.is_private
+        or parsed.is_loopback
+        or parsed.is_link_local
+        or parsed.is_reserved
+        or parsed.is_multicast
+        or parsed.is_unspecified
+    )
 
 
-def ensure_public(url: str) -> str:
+def ensure_public_url(url: str) -> str:
     parsed = urlparse(url)
     if parsed.scheme.lower() not in ALLOWED_SCHEMES:
         raise UnsafeUrlError(f"unsupported scheme: {parsed.scheme!r}")
     if not parsed.hostname:
         raise UnsafeUrlError("url has no host")
-
-    _reject_non_public(parsed.hostname)
     return url
 
 
@@ -113,18 +104,54 @@ def parse_content(html: str) -> LinkContent:
     return LinkContent(title=parser.title, excerpt=parser.excerpt)
 
 
+def build_public_resolver() -> object:
+    import aiohttp
+    from aiohttp.abc import AbstractResolver, ResolveResult
+
+    class PublicOnlyResolver(AbstractResolver):
+        """Rejects non-public addresses at the moment the connection resolves them.
+
+        Checking separately and connecting afterwards leaves a window in which DNS can
+        answer differently the second time; doing it here means the address that is
+        vetted is the address that is dialled.
+        """
+
+        def __init__(self) -> None:
+            self._inner = aiohttp.DefaultResolver()
+
+        async def resolve(
+            self, host: str, port: int = 0, family: socket.AddressFamily = socket.AF_INET
+        ) -> list[ResolveResult]:
+            results = await self._inner.resolve(host, port, family)
+            for result in results:
+                if not is_public(result["host"]):
+                    raise UnsafeUrlError(
+                        f"refusing to connect to a non-public address: {result['host']}"
+                    )
+            return results
+
+        async def close(self) -> None:
+            await self._inner.close()
+
+    return PublicOnlyResolver()
+
+
 async def fetch_content(url: str) -> LinkContent:
     import aiohttp
+    from aiohttp.abc import AbstractResolver
     from yarl import URL
 
+    resolver = build_public_resolver()
+    assert isinstance(resolver, AbstractResolver)
     timeout = aiohttp.ClientTimeout(total=TIMEOUT_SECONDS)
-    async with aiohttp.ClientSession(timeout=timeout) as session:
-        current = ensure_public(url)
+    connector = aiohttp.TCPConnector(resolver=resolver)
+    async with aiohttp.ClientSession(timeout=timeout, connector=connector) as session:
+        current = ensure_public_url(url)
         for _ in range(MAX_REDIRECTS + 1):
             async with session.get(current, allow_redirects=False) as response:
                 location = response.headers.get("Location")
                 if response.status in {301, 302, 303, 307, 308} and location:
-                    current = ensure_public(str(response.url.join(URL(location))))
+                    current = ensure_public_url(str(response.url.join(URL(location))))
                     continue
 
                 response.raise_for_status()
