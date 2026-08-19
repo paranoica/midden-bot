@@ -42,6 +42,27 @@ def switch_project(repositories: Repositories, user_id: int, project_id: int) ->
     return _switch_to(repositories, user_id, project)
 
 
+def switch_by_name(repositories: Repositories, user_id: int, name: str) -> SwitchResult:
+    project = repositories.projects.find_by_name(name.strip())
+    if project is None:
+        raise UnknownProjectError(name)
+
+    return _switch_to(repositories, user_id, project)
+
+
+def unarchive_by_name(repositories: Repositories, user_id: int, name: str) -> SwitchResult:
+    project = repositories.projects.find_by_name(name.strip())
+    if project is None:
+        raise UnknownProjectError(name)
+
+    repositories.projects.activate(project.id)
+    restored = repositories.projects.get(project.id)
+    if restored is None:
+        raise UnknownProjectError(name)
+
+    return _switch_to(repositories, user_id, restored)
+
+
 def archive_current(repositories: Repositories, user_id: int) -> Project | None:
     project_id = repositories.current.get(user_id)
     if project_id is None:

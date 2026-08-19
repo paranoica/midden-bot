@@ -269,10 +269,15 @@ class ProjectRepository:
         return [_project(row) for row in rows]
 
     def archive(self, project_id: int) -> None:
+        self._set_status(project_id, ProjectStatus.ARCHIVED)
+
+    def activate(self, project_id: int) -> None:
+        self._set_status(project_id, ProjectStatus.ACTIVE)
+
+    def _set_status(self, project_id: int, status: ProjectStatus) -> None:
         with self.database.transaction() as connection:
             connection.execute(
-                "UPDATE projects SET status = ? WHERE id = ?",
-                (ProjectStatus.ARCHIVED.value, project_id),
+                "UPDATE projects SET status = ? WHERE id = ?", (status.value, project_id)
             )
 
 

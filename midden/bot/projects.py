@@ -11,7 +11,9 @@ from midden.pipeline.projects import (
     UnknownProjectError,
     archive_current,
     create_project,
+    switch_by_name,
     switch_project,
+    unarchive_by_name,
 )
 
 CALLBACK_PREFIX = "use:"
@@ -60,13 +62,42 @@ def build_router() -> Router:
         await message.answer(created)
 
     @router.message(Command("use"))
-    async def handle_use(message: Message, repos: Repositories) -> None:
+    async def handle_use(
+        message: Message, command: CommandObject, author_id: int, repos: Repositories
+    ) -> None:
+        name = (command.args or "").strip()
+        if name:
+            try:
+                result = switch_by_name(repos, author_id, name)
+            except UnknownProjectError:
+                await message.answer(texts.PROJECT_NOT_FOUND.format(name=name))
+                return
+            await message.answer(_switched_text(result.project.name, result.filed))
+            return
+
         keyboard = _picker(repos)
         if keyboard is None:
             await message.answer(texts.NO_PROJECTS)
             return
 
         await message.answer(texts.PICK_PROJECT, reply_markup=keyboard)
+
+    @router.message(Command("unarchive"))
+    async def handle_unarchive(
+        message: Message, command: CommandObject, author_id: int, repos: Repositories
+    ) -> None:
+        name = (command.args or "").strip()
+        if not name:
+            await message.answer(texts.UNARCHIVE_USAGE)
+            return
+
+        try:
+            result = unarchive_by_name(repos, author_id, name)
+        except UnknownProjectError:
+            await message.answer(texts.PROJECT_NOT_FOUND.format(name=name))
+            return
+
+        await message.answer(texts.PROJECT_UNARCHIVED.format(name=result.project.name))
 
     @router.callback_query(F.data.startswith(CALLBACK_PREFIX))
     async def handle_pick(query: CallbackQuery, author_id: int, repos: Repositories) -> None:

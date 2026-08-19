@@ -9,7 +9,9 @@ from midden.pipeline.projects import (
     UnknownProjectError,
     archive_current,
     create_project,
+    switch_by_name,
     switch_project,
+    unarchive_by_name,
 )
 
 ALPHA = 111
@@ -91,3 +93,41 @@ def test_switching_back_to_an_archived_project_by_id_still_works(
     result = switch_project(repositories, ALPHA, project.id)
 
     assert result.project.id == project.id
+
+
+def test_use_by_name_reaches_an_archived_project(repositories: Repositories) -> None:
+    project = create_project(repositories, ALPHA, "dead end").project
+    archive_current(repositories, ALPHA)
+
+    result = switch_by_name(repositories, ALPHA, "DEAD END")
+
+    assert result.project.id == project.id
+    assert repositories.current.get(ALPHA) == project.id
+
+
+def test_unarchive_brings_a_project_back_to_the_picker(repositories: Repositories) -> None:
+    project = create_project(repositories, ALPHA, "dead end").project
+    archive_current(repositories, ALPHA)
+
+    result = unarchive_by_name(repositories, ALPHA, "dead end")
+
+    assert result.project.id == project.id
+    assert [p.id for p in repositories.projects.list_active()] == [project.id]
+    assert repositories.current.get(ALPHA) == project.id
+
+
+def test_archiving_is_reversible_and_loses_nothing(repositories: Repositories) -> None:
+    project = create_project(repositories, ALPHA, "dead end").project
+    capture_text(repositories, ALPHA, "мито", "мысль до архива")
+    archive_current(repositories, ALPHA)
+
+    unarchive_by_name(repositories, ALPHA, "dead end")
+
+    assert [m.text for m in repositories.messages.raw_log(project.id)] == ["мысль до архива"]
+
+
+def test_unknown_name_is_refused(repositories: Repositories) -> None:
+    with pytest.raises(UnknownProjectError):
+        switch_by_name(repositories, ALPHA, "такого нет")
+    with pytest.raises(UnknownProjectError):
+        unarchive_by_name(repositories, ALPHA, "такого нет")

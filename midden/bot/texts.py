@@ -46,3 +46,6 @@ UNDO_TOO_LATE = (
 QUESTIONS_AS_FILE = "Открытые вопросы по проекту «{name}» — целиком в файле."
 TEAM_AS_FILE = "Кого не хватает в проекте «{name}» — целиком в файле."
 PITCH_AS_FILE = "Питч по проекту «{name}» — целиком в файле."
+PROJECT_NOT_FOUND = "Проекта «{name}» нет. Список: /use"
+PROJECT_UNARCHIVED = "Проект «{name}» снова активен и выбран."
+UNARCHIVE_USAGE = "Формат: /unarchive <название>"
