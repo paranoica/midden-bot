@@ -19,6 +19,7 @@ ENV_PROMPTS_DIR = "MIDDEN_PROMPTS_DIR"
 ENV_AUDIO_DIR = "MIDDEN_AUDIO_DIR"
 ENV_FIXTURES_DIR = "MIDDEN_FIXTURES_DIR"
 ENV_MANUAL_MODEL = "MIDDEN_MANUAL_MODEL"
+ENV_EXPORT_DIR = "MIDDEN_EXPORT_DIR"
 
 REQUIRED_VARS: tuple[str, ...] = (ENV_BOT_TOKEN, ENV_AUTHORS)
 OPTIONAL_VARS: tuple[str, ...] = (
@@ -31,6 +32,7 @@ OPTIONAL_VARS: tuple[str, ...] = (
     ENV_AUDIO_DIR,
     ENV_FIXTURES_DIR,
     ENV_MANUAL_MODEL,
+    ENV_EXPORT_DIR,
 )
 KNOWN_VARS: tuple[str, ...] = REQUIRED_VARS + OPTIONAL_VARS
 
@@ -38,6 +40,7 @@ DEFAULT_DB_PATH = Path("data/midden.db")
 DEFAULT_PROMPTS_DIR = Path("prompts")
 DEFAULT_AUDIO_DIR = Path("audio")
 DEFAULT_FIXTURES_DIR = Path("fixtures")
+DEFAULT_EXPORT_DIR = Path("projects")
 
 
 class ConfigError(RuntimeError):
@@ -64,6 +67,7 @@ class Config:
     prompts_dir: Path
     audio_dir: Path
     fixtures_dir: Path
+    export_dir: Path
 
     def is_allowed(self, user_id: int) -> bool:
         return user_id in self.authors
@@ -156,6 +160,7 @@ def load_config(env: Mapping[str, str] | None = None) -> Config:
         prompts_dir=_path(env, ENV_PROMPTS_DIR, DEFAULT_PROMPTS_DIR),
         audio_dir=_path(env, ENV_AUDIO_DIR, DEFAULT_AUDIO_DIR),
         fixtures_dir=_path(env, ENV_FIXTURES_DIR, DEFAULT_FIXTURES_DIR),
+        export_dir=_path(env, ENV_EXPORT_DIR, DEFAULT_EXPORT_DIR),
     )
     if driver is DriverKind.PROVIDER and not config.model_analytic:
         raise ConfigError(f"{ENV_MODEL_ANALYTIC} is required when {ENV_LLM_DRIVER} is provider")
