@@ -57,7 +57,7 @@
     - _accept:_ WHEN a call site requests a model THEN it SHALL declare its tier as cheap or analytic and the tiers SHALL be configurable independently
     - _accept:_ WHEN the codebase is searched THEN no module outside midden/llm SHALL import a provider SDK
     - _verify (test):_ uv run pytest tests/test_llm_drivers.py -q
-- [ ] **T009** Prompt assembly: shared message renderer and the summary prompt builder ← T008
+- [x] **T009** Prompt assembly: shared message renderer and the summary prompt builder ← T008
     - _accept:_ WHEN messages are rendered for any prompt THEN each SHALL appear with its author nickname and date through one shared renderer
     - _accept:_ WHEN the summary prompt is built THEN it SHALL instruct the model in English to produce all nine schema sections in fixed order in Russian
     - _accept:_ WHEN a section has no material THEN the prompt SHALL require the section to be emitted as explicitly empty rather than omitted
@@ -69,18 +69,18 @@
     - _accept:_ WHEN any analytic prompt is assembled THEN one shared preamble builder SHALL prefix it with the project's known terms and their meanings, so every prompt kind inherits the lexicon from one place
     - _accept:_ WHEN a prompt is built THEN its input pin SHALL be returned alongside it so the same prompt can be rebuilt byte-identically later
     - _verify (test):_ uv run pytest tests/test_prompts.py -q
-- [ ] **T010** /sum over the full raw log as an interim walking skeleton, stored as a summary version ← T006, T007, T009
+- [x] **T010** /sum over the full raw log as an interim walking skeleton, stored as a summary version ← T006, T007, T009
     - _accept:_ WHEN a user issues /sum before compaction exists THEN a summary SHALL be produced from the current project's full raw log and delivered in the chat, this whole-log input being interim and superseded by T019
     - _accept:_ WHEN a summary is produced THEN it SHALL be stored as a new version recording its creation time, the highest message id it covered and the model identifier
     - _accept:_ WHEN /sum is issued for a project with no messages THEN the bot SHALL say so and SHALL NOT call the model
     - _accept:_ WHEN a summary does not fit one Telegram message THEN it SHALL be delivered as a Markdown document with no section truncated or split
     - _verify (test):_ uv run pytest tests/test_sum.py -q
-- [ ] **T011** Runnable bot entrypoint with long polling and a local Dockerfile ← T010
+- [x] **T011** Runnable bot entrypoint with long polling and a local Dockerfile ← T010
     - _accept:_ WHEN the entrypoint is run with a valid environment THEN the bot SHALL start long polling and register every implemented handler
     - _accept:_ WHEN the container image is built and run with an environment file and a mounted data volume THEN it SHALL behave identically to the local run
     - _accept:_ WHEN the bot starts THEN it SHALL NOT require a public address or a webhook
     - _verify (manual):_ run the bot against a test bot token, send a message, confirm it lands in the log
-- [ ] **T012** Wire up CI (.github/workflows/ci.yml) ← T001
+- [x] **T012** Wire up CI (.github/workflows/ci.yml) ← T001
     - _accept:_ WHEN a pull request is opened THEN CI SHALL run lint, format check, type check and tests and report a status check
     - _accept:_ WHEN the spec gate workflow runs THEN it SHALL fail the build on any CRITICAL finding from the deterministic spec analysis
     - _accept:_ WHEN a commit message on a pull request does not match the single-line action(scope): description form, or carries a co-authorship trailer, THEN CI SHALL fail

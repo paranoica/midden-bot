@@ -299,7 +299,7 @@
       "id": "T009",
       "title": "Prompt assembly: shared message renderer and the summary prompt builder",
       "sprint": "S1",
-      "status": "todo",
+      "status": "done",
       "dependencies": [
         "T008"
       ],
@@ -362,7 +362,7 @@
       "id": "T010",
       "title": "/sum over the full raw log as an interim walking skeleton, stored as a summary version",
       "sprint": "S1",
-      "status": "todo",
+      "status": "done",
       "dependencies": [
         "T006",
         "T007",
@@ -404,7 +404,7 @@
       "id": "T011",
       "title": "Runnable bot entrypoint with long polling and a local Dockerfile",
       "sprint": "S1",
-      "status": "todo",
+      "status": "done",
       "dependencies": [
         "T010"
       ],
@@ -436,7 +436,7 @@
       "id": "T012",
       "title": "Wire up CI (.github/workflows/ci.yml)",
       "sprint": "S1",
-      "status": "todo",
+      "status": "done",
       "dependencies": [
         "T001"
       ],
