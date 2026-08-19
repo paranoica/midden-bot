@@ -9,6 +9,10 @@ from dataclasses import dataclass
 from html.parser import HTMLParser
 from urllib.parse import urlparse
 
+from aiohttp import ClientSession, ClientTimeout, DefaultResolver, TCPConnector
+from aiohttp.abc import AbstractResolver, ResolveResult
+from yarl import URL
+
 from midden.bot.deps import Repositories
 from midden.db.repositories import LinkPreview, Message
 
@@ -21,6 +25,7 @@ TIMEOUT_SECONDS = 8
 EXCERPT_LIMIT = 500
 MAX_URLS_PER_MESSAGE = 5
 MAX_REDIRECTS = 3
+REDIRECT_STATUSES = frozenset({301, 302, 303, 307, 308})
 
 
 class UnsafeUrlError(ValueError):
@@ -104,10 +109,7 @@ def parse_content(html: str) -> LinkContent:
     return LinkContent(title=parser.title, excerpt=parser.excerpt)
 
 
-def build_public_resolver() -> object:
-    import aiohttp
-    from aiohttp.abc import AbstractResolver, ResolveResult
-
+def build_public_resolver() -> AbstractResolver:
     class PublicOnlyResolver(AbstractResolver):
         """Rejects non-public addresses at the moment the connection resolves them.
 
@@ -117,7 +119,7 @@ def build_public_resolver() -> object:
         """
 
         def __init__(self) -> None:
-            self._inner = aiohttp.DefaultResolver()
+            self._inner: AbstractResolver = DefaultResolver()
 
         async def resolve(
             self, host: str, port: int = 0, family: socket.AddressFamily = socket.AF_INET
@@ -137,28 +139,26 @@ def build_public_resolver() -> object:
 
 
 async def fetch_content(url: str) -> LinkContent:
-    import aiohttp
-    from aiohttp.abc import AbstractResolver
-    from yarl import URL
-
     resolver = build_public_resolver()
-    assert isinstance(resolver, AbstractResolver)
-    timeout = aiohttp.ClientTimeout(total=TIMEOUT_SECONDS)
-    connector = aiohttp.TCPConnector(resolver=resolver)
-    async with aiohttp.ClientSession(timeout=timeout, connector=connector) as session:
-        current = ensure_public_url(url)
-        for _ in range(MAX_REDIRECTS + 1):
-            async with session.get(current, allow_redirects=False) as response:
-                location = response.headers.get("Location")
-                if response.status in {301, 302, 303, 307, 308} and location:
-                    current = ensure_public_url(str(response.url.join(URL(location))))
-                    continue
+    timeout = ClientTimeout(total=TIMEOUT_SECONDS)
+    connector = TCPConnector(resolver=resolver)
+    try:
+        async with ClientSession(timeout=timeout, connector=connector) as session:
+            current = ensure_public_url(url)
+            for _ in range(MAX_REDIRECTS + 1):
+                async with session.get(current, allow_redirects=False) as response:
+                    location = response.headers.get("Location")
+                    if response.status in REDIRECT_STATUSES and location:
+                        current = ensure_public_url(str(response.url.join(URL(location))))
+                        continue
 
-                response.raise_for_status()
-                payload = await response.content.read(MAX_BYTES)
-                return parse_content(payload.decode("utf-8", errors="replace"))
+                    response.raise_for_status()
+                    payload = await response.content.read(MAX_BYTES)
+                    return parse_content(payload.decode("utf-8", errors="replace"))
 
-    raise UnsafeUrlError(f"too many redirects for {url}")
+        raise UnsafeUrlError(f"too many redirects for {url}")
+    finally:
+        await resolver.close()
 
 
 async def enrich_message(
@@ -166,9 +166,18 @@ async def enrich_message(
     message: Message,
     fetcher: Callable[[str], Awaitable[LinkContent]] | None = None,
 ) -> list[LinkPreview]:
-    urls = extract_urls(message.text)[:MAX_URLS_PER_MESSAGE]
+    found = extract_urls(message.text)
+    urls = found[:MAX_URLS_PER_MESSAGE]
     if not urls:
         return []
+
+    if len(found) > len(urls):
+        logger.info(
+            "message %s carries %s links, enriching the first %s",
+            message.id,
+            len(found),
+            len(urls),
+        )
 
     fetch = fetcher if fetcher is not None else fetch_content
     stored: list[LinkPreview] = []
