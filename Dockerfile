@@ -1,6 +1,6 @@
 FROM python:3.14-slim
 
-COPY --from=ghcr.io/astral-sh/uv:latest /uv /usr/local/bin/uv
+COPY --from=ghcr.io/astral-sh/uv:0.11.8 /uv /usr/local/bin/uv
 
 WORKDIR /app
 ENV UV_COMPILE_BYTECODE=1 UV_LINK_MODE=copy PYTHONUNBUFFERED=1
@@ -17,4 +17,9 @@ ENV MIDDEN_DB_PATH=/data/midden.db \
     MIDDEN_FIXTURES_DIR=/data/fixtures
 VOLUME ["/data"]
 
-CMD ["uv", "run", "--locked", "python", "-m", "midden"]
+RUN useradd --system --create-home --uid 10001 midden \
+    && mkdir -p /data \
+    && chown -R midden:midden /data /app
+USER midden
+
+CMD ["uv", "run", "--locked", "--no-sync", "python", "-m", "midden"]
