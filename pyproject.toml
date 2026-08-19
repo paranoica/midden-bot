@@ -6,6 +6,7 @@ readme = "README.md"
 requires-python = ">=3.14"
 dependencies = [
     "aiogram>=3.30",
+    "aiohttp>=3.11",
     "python-dotenv>=1.0",
 ]
 
@@ -47,6 +48,8 @@ ignore = ["RUF001", "RUF002", "RUF003"]
 
 [tool.ruff.lint.per-file-ignores]
 "midden/llm/manual.py" = ["N818"]
+"midden/pipeline/links.py" = ["ARG002"]
+"tests/*" = ["ARG001"]
 
 [tool.mypy]
 python_version = "3.14"
