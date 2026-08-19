@@ -16,8 +16,6 @@ from midden.pipeline.projects import (
 
 CALLBACK_PREFIX = "use:"
 
-router = Router(name="projects")
-
 
 def _picker(repos: Repositories) -> InlineKeyboardMarkup | None:
     projects = repos.projects.list_active()
@@ -38,56 +36,58 @@ def _switched_text(name: str, filed: int) -> str:
     return f"{switched}\n{texts.PENDING_FILED.format(count=filed)}"
 
 
-@router.message(Command("new"))
-async def handle_new(
-    message: Message, command: CommandObject, author_id: int, repos: Repositories
-) -> None:
-    name = (command.args or "").strip()
-    if not name:
-        await message.answer(texts.PROJECT_NAME_REQUIRED)
-        return
+def build_router() -> Router:
+    router = Router(name="projects")
 
-    try:
-        result = create_project(repos, author_id, name)
-    except ProjectNameTakenError:
-        await message.answer(texts.PROJECT_EXISTS.format(name=name))
-        return
+    @router.message(Command("new"))
+    async def handle_new(
+        message: Message, command: CommandObject, author_id: int, repos: Repositories
+    ) -> None:
+        name = (command.args or "").strip()
+        if not name:
+            await message.answer(texts.PROJECT_NAME_REQUIRED)
+            return
 
-    created = texts.PROJECT_CREATED.format(name=result.project.name)
-    if result.filed:
-        created = f"{created}\n{texts.PENDING_FILED.format(count=result.filed)}"
-    await message.answer(created)
+        try:
+            result = create_project(repos, author_id, name)
+        except ProjectNameTakenError:
+            await message.answer(texts.PROJECT_EXISTS.format(name=name))
+            return
 
+        created = texts.PROJECT_CREATED.format(name=result.project.name)
+        if result.filed:
+            created = f"{created}\n{texts.PENDING_FILED.format(count=result.filed)}"
+        await message.answer(created)
 
-@router.message(Command("use"))
-async def handle_use(message: Message, repos: Repositories) -> None:
-    keyboard = _picker(repos)
-    if keyboard is None:
-        await message.answer(texts.NO_PROJECTS)
-        return
+    @router.message(Command("use"))
+    async def handle_use(message: Message, repos: Repositories) -> None:
+        keyboard = _picker(repos)
+        if keyboard is None:
+            await message.answer(texts.NO_PROJECTS)
+            return
 
-    await message.answer(texts.PICK_PROJECT, reply_markup=keyboard)
+        await message.answer(texts.PICK_PROJECT, reply_markup=keyboard)
 
+    @router.callback_query(F.data.startswith(CALLBACK_PREFIX))
+    async def handle_pick(query: CallbackQuery, author_id: int, repos: Repositories) -> None:
+        raw = (query.data or "").removeprefix(CALLBACK_PREFIX)
+        try:
+            result = switch_project(repos, author_id, int(raw))
+        except ValueError, UnknownProjectError:
+            await query.answer()
+            return
 
-@router.callback_query(F.data.startswith(CALLBACK_PREFIX))
-async def handle_pick(query: CallbackQuery, author_id: int, repos: Repositories) -> None:
-    raw = (query.data or "").removeprefix(CALLBACK_PREFIX)
-    try:
-        result = switch_project(repos, author_id, int(raw))
-    except ValueError, UnknownProjectError:
+        if isinstance(query.message, Message):
+            await query.message.answer(_switched_text(result.project.name, result.filed))
         await query.answer()
-        return
 
-    if isinstance(query.message, Message):
-        await query.message.answer(_switched_text(result.project.name, result.filed))
-    await query.answer()
+    @router.message(Command("archive"))
+    async def handle_archive(message: Message, author_id: int, repos: Repositories) -> None:
+        project = archive_current(repos, author_id)
+        if project is None:
+            await message.answer(texts.NO_PROJECTS)
+            return
 
+        await message.answer(texts.PROJECT_ARCHIVED.format(name=project.name))
 
-@router.message(Command("archive"))
-async def handle_archive(message: Message, author_id: int, repos: Repositories) -> None:
-    project = archive_current(repos, author_id)
-    if project is None:
-        await message.answer(texts.NO_PROJECTS)
-        return
-
-    await message.answer(texts.PROJECT_ARCHIVED.format(name=project.name))
+    return router

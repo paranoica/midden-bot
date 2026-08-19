@@ -1,0 +1,26 @@
+from __future__ import annotations
+
+from aiogram import Bot, Dispatcher
+
+from midden.bot import capture, projects, summary
+from midden.bot.deps import Repositories
+from midden.bot.middleware import WhitelistMiddleware
+from midden.config import Config
+from midden.db.connection import Database
+from midden.llm.registry import DriverRegistry
+
+ROUTER_FACTORIES = (projects.build_router, summary.build_router, capture.build_router)
+
+
+def build_dispatcher(config: Config, database: Database) -> Dispatcher:
+    dispatcher = Dispatcher()
+    dispatcher["repos"] = Repositories.build(database)
+    dispatcher["registry"] = DriverRegistry(config)
+    dispatcher.update.outer_middleware(WhitelistMiddleware(config))
+    for factory in ROUTER_FACTORIES:
+        dispatcher.include_router(factory())
+    return dispatcher
+
+
+def build_bot(config: Config) -> Bot:
+    return Bot(token=config.bot_token)

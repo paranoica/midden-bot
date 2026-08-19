@@ -7,17 +7,23 @@ from midden.bot import texts
 from midden.bot.deps import Repositories
 from midden.pipeline.capture import capture_text
 
-router = Router(name="capture")
 
+def build_router() -> Router:
+    router = Router(name="capture")
 
-@router.message(F.text, ~F.text.startswith("/"))
-async def handle_capture(
-    message: Message, author: str, author_id: int, repos: Repositories
-) -> None:
-    text = message.text or ""
-    result = capture_text(repos, user_id=author_id, author=author, text=text)
-    if result.held:
-        await message.answer(texts.NO_CURRENT_PROJECT)
-        return
+    @router.message(F.text, ~F.text.startswith("/"))
+    async def handle_capture(
+        message: Message, author: str, author_id: int, repos: Repositories
+    ) -> None:
+        result = capture_text(repos, user_id=author_id, author=author, text=message.text or "")
+        if result.held:
+            await message.answer(texts.NO_CURRENT_PROJECT)
+            return
 
-    await message.answer(texts.CAPTURED)
+        await message.answer(texts.CAPTURED)
+
+    @router.message(~F.text, ~F.voice)
+    async def handle_unsupported(message: Message) -> None:
+        await message.answer(texts.UNSUPPORTED_KIND)
+
+    return router
