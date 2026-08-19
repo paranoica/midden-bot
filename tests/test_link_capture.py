@@ -201,3 +201,21 @@ def test_only_a_bounded_number_of_urls_is_fetched(repositories: Repositories) ->
 
     assert len(extract_urls(text)) == 20
     assert len(extract_urls(text)[:MAX_URLS_PER_MESSAGE]) == MAX_URLS_PER_MESSAGE
+
+
+async def test_dropped_links_are_logged_not_silently_lost(
+    repositories: Repositories, caplog: pytest.LogCaptureFixture
+) -> None:
+    create_project(repositories, ALPHA, "midden")
+    text = " ".join(f"https://example.invalid/{index}" for index in range(MAX_URLS_PER_MESSAGE + 3))
+    result = capture_text(repositories, ALPHA, "мито", text)
+    assert result.message is not None
+
+    async def fake_fetch(url: str) -> LinkContent:
+        return LinkContent(title="t", excerpt="e")
+
+    with caplog.at_level("INFO", logger="midden.links"):
+        stored = await enrich_message(repositories, result.message, fetcher=fake_fetch)
+
+    assert len(stored) == MAX_URLS_PER_MESSAGE
+    assert "enriching the first" in caplog.text
