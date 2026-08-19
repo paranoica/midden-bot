@@ -166,18 +166,18 @@
     - _accept:_ WHEN /undo is issued and the user has no message in the current project THEN the bot SHALL say so and change nothing
     - _accept:_ WHEN a user issues /undo for a message already absorbed into a frozen compact THEN the bot SHALL refuse in Russian, explain that the message is already compacted, and change neither the message nor the compact
     - _verify (test):_ uv run pytest tests/test_log_commands.py -q
-- [ ] **T024** Derived views: /q, /team, /pitch ← T019
+- [x] **T024** Derived views: /q, /team, /pitch ← T019
     - _accept:_ WHEN a user issues /q THEN the bot SHALL list the open questions of the current project and who raised each
     - _accept:_ WHEN a user issues /team THEN the bot SHALL list the roles the described scope implies and which are unfilled
     - _accept:_ WHEN a user issues /pitch THEN the bot SHALL produce a fixed pitch artifact drawn from schema sections 1, 2, 3, 5 and 7 — the gist, the problem and whose it is, the solution, money, and what is still open — and SHALL state a section as empty rather than inventing material for it
     - _accept:_ WHEN any of these commands runs THEN it SHALL reuse the two-tier assembled input rather than re-reading the whole raw log
     - _verify (test):_ uv run pytest tests/test_derived_views.py -q
-- [ ] **T025** Project-term extraction into a per-project lexicon ← T018
+- [x] **T025** Project-term extraction into a per-project lexicon ← T018
     - _accept:_ WHEN a compact exists whose week has no extracted terms THEN extraction SHALL run for it, the trigger being that state rather than the moment of writing, so an interrupted manual-driver run resumes correctly
     - _accept:_ WHEN a term already exists for a project THEN it SHALL NOT be duplicated and its first-seen message id SHALL NOT move later
     - _accept:_ WHEN term extraction runs THEN it SHALL use the cheap model tier
     - _verify (test):_ uv run pytest tests/test_project_terms.py -q
-- [ ] **T026** Link capture: store fetched title and opening paragraph beside the message ← T006
+- [x] **T026** Link capture: store fetched title and opening paragraph beside the message ← T006
     - _accept:_ WHEN a captured message contains a URL THEN the page title and opening paragraph SHALL be fetched after the commit and stored as a link preview row keyed to that message, never written into the message text
     - _accept:_ WHEN the fetch fails or times out THEN the failure SHALL be logged and the capture SHALL remain successful
     - _accept:_ WHEN a prompt or export renders a message with link content THEN the fetched content SHALL be included rather than the bare URL

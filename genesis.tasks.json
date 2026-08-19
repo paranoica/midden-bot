@@ -908,7 +908,7 @@
       "id": "T024",
       "title": "Derived views: /q, /team, /pitch",
       "sprint": "S4",
-      "status": "todo",
+      "status": "done",
       "dependencies": [
         "T019"
       ],
@@ -949,7 +949,7 @@
       "id": "T025",
       "title": "Project-term extraction into a per-project lexicon",
       "sprint": "S4",
-      "status": "todo",
+      "status": "done",
       "dependencies": [
         "T018"
       ],
@@ -988,7 +988,7 @@
       "id": "T026",
       "title": "Link capture: store fetched title and opening paragraph beside the message",
       "sprint": "S4",
-      "status": "todo",
+      "status": "done",
       "dependencies": [
         "T006"
       ],
