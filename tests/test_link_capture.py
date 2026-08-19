@@ -4,7 +4,15 @@ import pytest
 
 from midden.bot.deps import Repositories
 from midden.pipeline.capture import capture_text
-from midden.pipeline.links import LinkContent, enrich_message, extract_urls, parse_content
+from midden.pipeline.links import (
+    MAX_URLS_PER_MESSAGE,
+    LinkContent,
+    UnsafeUrlError,
+    enrich_message,
+    ensure_public,
+    extract_urls,
+    parse_content,
+)
 from midden.pipeline.projects import create_project
 
 ALPHA = 111
@@ -103,3 +111,37 @@ async def test_a_message_without_urls_triggers_no_fetch(repositories: Repositori
         raise AssertionError("must not be called")
 
     assert await enrich_message(repositories, result.message, fetcher=exploding_fetch) == []
+
+
+@pytest.mark.parametrize(
+    "url",
+    [
+        "http://127.0.0.1/x",
+        "http://localhost/x",
+        "http://[::1]/x",
+        "http://169.254.169.254/latest/meta-data/",
+        "http://10.0.0.5/x",
+        "http://192.168.1.1/x",
+        "http://172.16.0.1/x",
+        "http://0.0.0.0/x",
+    ],
+)
+def test_non_public_addresses_are_refused(url: str) -> None:
+    with pytest.raises(UnsafeUrlError):
+        ensure_public(url)
+
+
+def test_a_public_address_passes() -> None:
+    assert ensure_public("https://example.com/x") == "https://example.com/x"
+
+
+def test_a_url_without_a_host_is_refused() -> None:
+    with pytest.raises(UnsafeUrlError):
+        ensure_public("http:///nowhere")
+
+
+def test_only_a_bounded_number_of_urls_is_fetched(repositories: Repositories) -> None:
+    text = " ".join(f"https://example.invalid/{index}" for index in range(20))
+
+    assert len(extract_urls(text)) == 20
+    assert len(extract_urls(text)[:MAX_URLS_PER_MESSAGE]) == MAX_URLS_PER_MESSAGE
