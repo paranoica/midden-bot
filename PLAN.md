@@ -198,7 +198,7 @@
     - _accept:_ WHEN audio is transcribed THEN it SHALL go through the transcriber seam and SHALL NOT pass through the LLM driver protocol
     - _accept:_ WHEN a voice message arrives from a user with no current project THEN it SHALL be held as a pending capture with its audio path and filed on the next /use or /new
     - _verify (test):_ uv run pytest tests/test_voice.py -q
-- [ ] **T029** Deployment and backup of the database and export bundles ← T011, T022
+- [x] **T029** Deployment and backup of the database and export bundles ← T011, T022
     - _accept:_ WHEN the bot is deployed to the chosen target THEN it SHALL run unattended with its environment supplied out of band and its data on persistent storage
     - _accept:_ WHEN a backup runs THEN the database file and the current export bundles SHALL be captured and the procedure to restore them SHALL be documented
     - _accept:_ WHEN the deployment is inspected THEN no secret SHALL be present in any tracked file

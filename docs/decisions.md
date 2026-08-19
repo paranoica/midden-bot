@@ -537,3 +537,19 @@
   name stays taken, so `/new` with it refuses and points at `/undelete` rather than silently creating a
   second project with the same name. This narrows nothing in `decision:append-only-log`: the trigger
   still refuses every delete, and no code path asks it to.
+
+<!-- @anchor decision:export-git-remote refs:term:export-bundle,term:summary,term:raw-log,term:midden -->
+### D-043 — The Export bundle is delivered, never pushed: no repository receives it automatically
+- **Context:** The bundle was meant to be an independent, readable copy of a Project outside Midden, and
+  the open question was which repository receives it and who commits. Automating the commit means giving
+  the bot process a write credential, which is the same thing `decision:backup-destination` already
+  declined for backups.
+- **Decision:** `/export` writes `log.md` and `summary.md` to disk and delivers both files into the
+  chat. Nothing is committed anywhere by the bot. Putting a bundle into a repository is a human act, on
+  a human's schedule, with the human's own credential. The deployment therefore holds exactly one
+  secret family — the bot token and the model key — and nothing that can write to anyone's repository.
+- **Consequences:** The durable off-machine copy of a Project's readable form is whatever Telegram keeps
+  of the delivered files, which survives losing the host but is a Derivative and cannot rebuild the
+  database. Because the bundle renders byte-identically from unchanged state, a human committing it
+  periodically produces a clean diff rather than noise, so the manual path stays workable. This closes
+  the last open question in the specification.
