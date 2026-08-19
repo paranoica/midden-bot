@@ -8,6 +8,7 @@ from midden.bot import (
     diff,
     export,
     gaps,
+    guide,
     log_commands,
     paste,
     projects,
@@ -25,6 +26,7 @@ from midden.research.registry import build_researcher
 from midden.transcribe.registry import build_transcriber
 
 ROUTER_FACTORIES = (
+    guide.build_router,
     projects.build_router,
     summary.build_router,
     gaps.build_router,

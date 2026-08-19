@@ -4,6 +4,7 @@ from pathlib import Path
 
 import pytest
 
+from midden.bot.delivery import TELEGRAM_MESSAGE_LIMIT, split_for_messages
 from midden.bot.deps import Repositories
 from midden.db.repositories import MessageSource, Project
 from midden.export.markdown import NO_SUMMARY, NO_TERMS
@@ -137,3 +138,24 @@ def test_export_refuses_a_name_that_escapes_the_directory(
         export_project(repositories, escaping, tmp_path / "projects")
 
     assert not (tmp_path / "escaped").exists()
+
+
+def test_a_long_document_is_split_on_paragraph_boundaries() -> None:
+    text = "\n\n".join(f"## {number}. Раздел\n{'мысль ' * 400}" for number in range(1, 10))
+
+    parts = split_for_messages(text)
+
+    assert len(parts) > 1
+    assert all(len(part) <= TELEGRAM_MESSAGE_LIMIT for part in parts)
+    assert all(part.lstrip().startswith("## ") for part in parts)
+
+
+def test_a_short_document_stays_one_message() -> None:
+    assert split_for_messages("коротко") == ["коротко"]
+
+
+def test_a_single_block_longer_than_the_limit_is_cut_rather_than_lost() -> None:
+    parts = split_for_messages("а" * (TELEGRAM_MESSAGE_LIMIT * 2 + 10))
+
+    assert len(parts) == 3
+    assert sum(len(part) for part in parts) == TELEGRAM_MESSAGE_LIMIT * 2 + 10
