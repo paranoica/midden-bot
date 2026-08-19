@@ -11,6 +11,7 @@ logger = logging.getLogger(__name__)
 LANGUAGE = "ru"
 BEAM_SIZE = 5
 COMPUTE_TYPE = "int8"
+MODEL_FILE = "model.bin"
 
 
 class LocalTranscriber:
@@ -25,15 +26,21 @@ class LocalTranscriber:
     def model(self) -> str:
         return f"whisper:{self._model}"
 
+    def _source(self) -> str:
+        unpacked = self._root / self._model
+        if (unpacked / MODEL_FILE).is_file():
+            return str(unpacked)
+        return self._model
+
     def _load(self) -> object:
         if self._engine is not None:
             return self._engine
 
         from faster_whisper import WhisperModel
 
-        logger.info("loading whisper model %s from %s", self._model, self._root)
+        logger.info("loading whisper model %s from %s", self._model, self._source())
         self._engine = WhisperModel(
-            self._model,
+            self._source(),
             device="cpu",
             compute_type=COMPUTE_TYPE,
             cpu_threads=self._cpu_threads,

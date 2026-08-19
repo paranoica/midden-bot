@@ -15,6 +15,7 @@ from midden.pipeline.transcribe import transcribe_message, transcribe_pending
 from midden.prompts.render import NOT_TRANSCRIBED, TRANSCRIBED, render_log
 from midden.transcribe.base import Transcriber, TranscriptionError
 from midden.transcribe.fake import FakeTranscriber
+from midden.transcribe.local import LocalTranscriber
 
 ALPHA = 1
 
@@ -178,3 +179,20 @@ def test_a_hostile_file_identifier_cannot_escape_the_audio_directory(tmp_path: P
 
     assert escaped.parent == tmp_path / "audio"
     assert ".." not in escaped.name
+
+
+def test_a_model_unpacked_beside_the_root_is_found_without_the_hub_layout(tmp_path: Path) -> None:
+    unpacked = tmp_path / "large-v3-turbo"
+    unpacked.mkdir()
+    (unpacked / "model.bin").write_bytes(b"weights")
+
+    transcriber = LocalTranscriber("large-v3-turbo", tmp_path)
+
+    assert transcriber._source() == str(unpacked)
+    assert transcriber.model == "whisper:large-v3-turbo"
+
+
+def test_an_unknown_model_name_is_left_for_the_library_to_resolve(tmp_path: Path) -> None:
+    transcriber = LocalTranscriber("large-v3-turbo", tmp_path)
+
+    assert transcriber._source() == "large-v3-turbo"
