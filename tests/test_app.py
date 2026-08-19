@@ -23,6 +23,8 @@ def test_dispatcher_registers_routers_and_shared_dependencies(tmp_path: Path) ->
         "summary",
         "gaps",
         "diff",
+        "export",
+        "log",
         "paste",
         "capture",
     }

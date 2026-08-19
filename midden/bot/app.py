@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from aiogram import Bot, Dispatcher
 
-from midden.bot import capture, diff, gaps, paste, projects, summary
+from midden.bot import capture, diff, export, gaps, log_commands, paste, projects, summary
 from midden.bot.deps import Repositories
 from midden.bot.middleware import WhitelistMiddleware
 from midden.config import Config
@@ -14,6 +14,8 @@ ROUTER_FACTORIES = (
     summary.build_router,
     gaps.build_router,
     diff.build_router,
+    export.build_router,
+    log_commands.build_router,
     paste.build_router,
     capture.build_router,
 )

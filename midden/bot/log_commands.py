@@ -1,0 +1,102 @@
+from __future__ import annotations
+
+from aiogram import Router
+from aiogram.filters import Command, CommandObject
+from aiogram.types import Message
+
+from midden.bot import texts
+from midden.bot.delivery import deliver
+from midden.bot.deps import Repositories
+from midden.db.repositories import Project
+from midden.pipeline.log_commands import undo_last
+from midden.prompts.render import render_log
+
+DEFAULT_LOG_SIZE = 20
+MAX_LOG_SIZE = 200
+
+
+def parse_count(raw: str) -> int:
+    stripped = raw.strip()
+    if not stripped:
+        return DEFAULT_LOG_SIZE
+    try:
+        return max(1, min(MAX_LOG_SIZE, int(stripped)))
+    except ValueError:
+        return DEFAULT_LOG_SIZE
+
+
+def _current(repos: Repositories, author_id: int) -> Project | None:
+    project_id = repos.current.get(author_id)
+    if project_id is None:
+        return None
+    return repos.projects.get(project_id)
+
+
+def build_router() -> Router:
+    router = Router(name="log")
+
+    @router.message(Command("log"))
+    async def handle_log(
+        message: Message, command: CommandObject, author_id: int, repos: Repositories
+    ) -> None:
+        project = _current(repos, author_id)
+        if project is None:
+            await message.answer(texts.NO_CURRENT_PROJECT)
+            return
+
+        recent = repos.messages.recent(project.id, parse_count(command.args or ""))
+        if not recent:
+            await message.answer(texts.LOG_EMPTY)
+            return
+
+        await deliver(
+            message,
+            render_log(recent, {}),
+            filename=f"{project.name}-log.md",
+            caption=texts.EXPORT_READY.format(name=project.name, path="—"),
+        )
+
+    @router.message(Command("find"))
+    async def handle_find(
+        message: Message, command: CommandObject, author_id: int, repos: Repositories
+    ) -> None:
+        project = _current(repos, author_id)
+        if project is None:
+            await message.answer(texts.NO_CURRENT_PROJECT)
+            return
+
+        needle = (command.args or "").strip()
+        if not needle:
+            await message.answer(texts.FIND_NOTHING.format(needle=""))
+            return
+
+        found = repos.messages.search(project.id, needle)
+        if not found:
+            await message.answer(texts.FIND_NOTHING.format(needle=needle))
+            return
+
+        await deliver(
+            message,
+            render_log(found, {}),
+            filename=f"{project.name}-find.md",
+            caption=texts.EXPORT_READY.format(name=project.name, path="—"),
+        )
+
+    @router.message(Command("undo"))
+    async def handle_undo(message: Message, author_id: int, repos: Repositories) -> None:
+        project = _current(repos, author_id)
+        if project is None:
+            await message.answer(texts.NO_CURRENT_PROJECT)
+            return
+
+        result = undo_last(repos, project.id, author_id)
+        if result.message is None:
+            await message.answer(texts.UNDO_NOTHING)
+            return
+        if result.blocked_period is not None:
+            await message.answer(texts.UNDO_TOO_LATE.format(period=result.blocked_period))
+            return
+
+        await message.answer(texts.UNDO_DONE)
+
+    return router
