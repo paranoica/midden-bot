@@ -10,9 +10,9 @@ jobs:
       - uses: astral-sh/setup-uv@v5
         with:
           python-version: "3.14"
-      - run: uv sync --dev
-      - run: uv run ruff check .
-      - run: uv run black --check .
-      - run: uv run isort --check-only .
-      - run: uv run mypy .
-      - run: uv run pytest -q
+      - run: uv sync --locked --dev
+      - run: uv run --locked ruff check .
+      - run: uv run --locked black --check .
+      - run: uv run --locked isort --check-only .
+      - run: uv run --locked mypy .
+      - run: uv run --locked pytest -q
