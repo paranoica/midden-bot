@@ -54,7 +54,7 @@ strict = true
 disallow_any_explicit = true
 disallow_any_generics = true
 warn_unreachable = true
-files = ["midden", "tests", "tools/check_commits.py"]
+files = ["midden", "tests", "tools/check_commits.py", "tools/gen_corpus.py", "tools/score_prompts.py"]
 exclude = ['^\.claude/', '^\.template/', '^tools/project-map/', '^tools/drift-check\.py$', '^tools/port-skills\.py$']
 
 [[tool.mypy.overrides]]

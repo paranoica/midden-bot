@@ -1,0 +1,76 @@
+{
+  "seed": 20260819,
+  "total": 300,
+  "authors": [
+    "alpha",
+    "beta",
+    "gamma"
+  ],
+  "contradictions": [
+    {
+      "key": "infra",
+      "left_tag": "infra-onprem",
+      "right_tag": "infra-cloud",
+      "about": "own hardware versus a cloud budget",
+      "left_marker": "своём железе",
+      "right_marker": "200 баксов",
+      "left_position": 10,
+      "right_position": 61
+    },
+    {
+      "key": "infra-again",
+      "left_tag": "infra-cloud-2",
+      "right_tag": "infra-onprem-2",
+      "about": "cloud settled, then own hardware again",
+      "left_marker": "запускаемся на облаке",
+      "right_marker": "храним на своём железе",
+      "left_position": 64,
+      "right_position": 233
+    },
+    {
+      "key": "cv",
+      "left_tag": "cv-vendor",
+      "right_tag": "cv-own",
+      "about": "buy recognition versus train it",
+      "left_marker": "берём готовое",
+      "right_marker": "будем обучать сами",
+      "left_position": 18,
+      "right_position": 123
+    },
+    {
+      "key": "price",
+      "left_tag": "price-3k",
+      "right_tag": "price-5k",
+      "about": "three thousand versus five thousand per outlet",
+      "left_marker": "3 тысячи за точку",
+      "right_marker": "5 тысяч за точку",
+      "left_position": 81,
+      "right_position": 150
+    }
+  ],
+  "discarded": [
+    {
+      "key": "mobile",
+      "tag": "discard-mobile",
+      "option": "a mobile app at launch",
+      "reason": "telegram covers the first stage",
+      "marker": "мобильного приложения",
+      "position": 30
+    },
+    {
+      "key": "revenue-share",
+      "tag": "discard-revenue-share",
+      "option": "taking a cut of turnover",
+      "reason": "too hard to account for",
+      "marker": "процент с оборота",
+      "position": 73
+    }
+  ],
+  "missing_roles": [
+    48,
+    46,
+    104,
+    193,
+    282
+  ]
+}
