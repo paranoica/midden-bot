@@ -66,7 +66,11 @@ def render_summary_document(project: Project, summary: Summary | None) -> str:
 
 
 def write_bundle(directory: Path, project: Project, log: str, summary: str) -> ExportBundle:
-    target = directory / project.name
+    root = directory.resolve()
+    target = (root / project.name).resolve()
+    if target != root and root not in target.parents:
+        raise ValueError(f"project name escapes the export directory: {project.name!r}")
+
     target.mkdir(parents=True, exist_ok=True)
     log_path = target / "log.md"
     summary_path = target / "summary.md"

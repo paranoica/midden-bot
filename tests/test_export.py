@@ -2,8 +2,10 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import pytest
+
 from midden.bot.deps import Repositories
-from midden.db.repositories import MessageSource
+from midden.db.repositories import MessageSource, Project
 from midden.export.markdown import NO_SUMMARY, NO_TERMS
 from midden.pipeline.capture import capture_text
 from midden.pipeline.export import export_project
@@ -121,3 +123,17 @@ def test_summary_document_records_model_and_boundary(
 
     assert "sonnet-class" in result.bundle.summary
     assert "№42" in result.bundle.summary
+
+
+def test_export_refuses_a_name_that_escapes_the_directory(
+    repositories: Repositories, tmp_path: Path
+) -> None:
+    project = create_project(repositories, ALPHA, "midden").project
+    escaping = Project(
+        id=project.id, name="../escaped", created_at=project.created_at, status=project.status
+    )
+
+    with pytest.raises(ValueError, match="escapes the export directory"):
+        export_project(repositories, escaping, tmp_path / "projects")
+
+    assert not (tmp_path / "escaped").exists()

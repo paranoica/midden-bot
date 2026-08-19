@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
 
 from midden.bot.deps import Repositories
@@ -13,8 +14,32 @@ class SwitchResult:
     filed: int
 
 
+MAX_NAME_LENGTH = 64
+FORBIDDEN_NAME_PATTERN = re.compile(r"[/\\\x00-\x1f\x7f]")
+RESERVED_NAMES = frozenset({".", ".."})
+
+
 class ProjectNameTakenError(RuntimeError):
     pass
+
+
+class InvalidProjectNameError(ValueError):
+    pass
+
+
+def validate_name(name: str) -> str:
+    cleaned = " ".join(name.split())
+    if not cleaned:
+        raise InvalidProjectNameError("project name must not be empty")
+    if len(cleaned) > MAX_NAME_LENGTH:
+        raise InvalidProjectNameError(f"project name must be at most {MAX_NAME_LENGTH} characters")
+    if FORBIDDEN_NAME_PATTERN.search(cleaned):
+        raise InvalidProjectNameError(
+            "project name must not contain path separators or control characters"
+        )
+    if cleaned in RESERVED_NAMES:
+        raise InvalidProjectNameError("project name is reserved")
+    return cleaned
 
 
 class UnknownProjectError(RuntimeError):
@@ -22,9 +47,7 @@ class UnknownProjectError(RuntimeError):
 
 
 def create_project(repositories: Repositories, user_id: int, name: str) -> SwitchResult:
-    cleaned = name.strip()
-    if not cleaned:
-        raise ValueError("project name must not be empty")
+    cleaned = validate_name(name)
 
     try:
         project = repositories.projects.create(cleaned)

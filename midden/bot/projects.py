@@ -7,6 +7,7 @@ from aiogram.types import CallbackQuery, InlineKeyboardButton, InlineKeyboardMar
 from midden.bot import texts
 from midden.bot.deps import Repositories
 from midden.pipeline.projects import (
+    InvalidProjectNameError,
     ProjectNameTakenError,
     UnknownProjectError,
     archive_current,
@@ -54,6 +55,9 @@ def build_router() -> Router:
             result = create_project(repos, author_id, name)
         except ProjectNameTakenError:
             await message.answer(texts.PROJECT_EXISTS.format(name=name))
+            return
+        except InvalidProjectNameError:
+            await message.answer(texts.PROJECT_NAME_INVALID)
             return
 
         created = texts.PROJECT_CREATED.format(name=result.project.name)

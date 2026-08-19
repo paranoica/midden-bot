@@ -5,6 +5,7 @@ import pytest
 from midden.bot.deps import Repositories
 from midden.pipeline.capture import capture_text
 from midden.pipeline.projects import (
+    InvalidProjectNameError,
     ProjectNameTakenError,
     UnknownProjectError,
     archive_current,
@@ -40,7 +41,7 @@ def test_duplicate_name_is_refused_ignoring_case(repositories: Repositories) -> 
 
 
 def test_blank_name_is_refused(repositories: Repositories) -> None:
-    with pytest.raises(ValueError, match="empty"):
+    with pytest.raises(InvalidProjectNameError, match="empty"):
         create_project(repositories, ALPHA, "   ")
 
 
@@ -131,3 +132,26 @@ def test_unknown_name_is_refused(repositories: Repositories) -> None:
         switch_by_name(repositories, ALPHA, "такого нет")
     with pytest.raises(UnknownProjectError):
         unarchive_by_name(repositories, ALPHA, "такого нет")
+
+
+@pytest.mark.parametrize(
+    "name",
+    ["../../escape", "..", ".", "a/b", "a\\b", "back\x00door", "x" * 65],
+)
+def test_dangerous_project_names_are_refused(repositories: Repositories, name: str) -> None:
+    with pytest.raises(InvalidProjectNameError):
+        create_project(repositories, ALPHA, name)
+
+
+def test_whitespace_inside_a_name_is_collapsed(repositories: Repositories) -> None:
+    result = create_project(repositories, ALPHA, "  склад   по   фоткам  ")
+
+    assert result.project.name == "склад по фоткам"
+
+
+def test_a_newline_in_a_name_collapses_instead_of_reaching_a_filename(
+    repositories: Repositories,
+) -> None:
+    result = create_project(repositories, ALPHA, "склад\nпо фоткам")
+
+    assert result.project.name == "склад по фоткам"
