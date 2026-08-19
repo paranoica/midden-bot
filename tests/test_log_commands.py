@@ -7,9 +7,10 @@ import pytest
 from midden.bot.deps import Repositories
 from midden.bot.log_commands import DEFAULT_LOG_SIZE, MAX_LOG_SIZE, parse_count
 from midden.config import ENV_AUTHORS, ENV_BOT_TOKEN, load_config
+from midden.db.repositories import SEARCH_LIMIT
 from midden.llm.registry import DriverRegistry
 from midden.pipeline.compaction import compact_pending_weeks
-from midden.pipeline.log_commands import undo_last
+from midden.pipeline.log_commands import search_log, undo_last
 from midden.pipeline.projects import create_project
 
 ALPHA = 111
@@ -127,3 +128,20 @@ async def test_undo_window_uses_the_last_compact_boundary_not_id_ranges(
     assert result.message is not None
     assert result.message.id == late.id
     assert result.hidden is True
+
+
+def test_truncation_is_reported_only_when_results_were_actually_cut(
+    repositories: Repositories,
+) -> None:
+    project = create_project(repositories, ALPHA, "midden").project
+    for index in range(SEARCH_LIMIT):
+        repositories.messages.add(project.id, "мито", ALPHA, f"повторяющееся слово {index}")
+
+    exact = search_log(repositories, project.id, "повторяющееся")
+    assert len(exact.messages) == SEARCH_LIMIT
+    assert exact.truncated is False
+
+    repositories.messages.add(project.id, "мито", ALPHA, "повторяющееся слово ещё одно")
+    over = search_log(repositories, project.id, "повторяющееся")
+    assert len(over.messages) == SEARCH_LIMIT
+    assert over.truncated is True

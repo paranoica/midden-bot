@@ -3,7 +3,18 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from midden.bot.deps import Repositories
-from midden.db.repositories import Message
+from midden.db.repositories import SEARCH_LIMIT, Message
+
+
+@dataclass(frozen=True, slots=True)
+class SearchResult:
+    messages: list[Message]
+    truncated: bool
+
+
+def search_log(repositories: Repositories, project_id: int, needle: str) -> SearchResult:
+    found = repositories.messages.search(project_id, needle, limit=SEARCH_LIMIT + 1)
+    return SearchResult(messages=found[:SEARCH_LIMIT], truncated=len(found) > SEARCH_LIMIT)
 
 
 @dataclass(frozen=True, slots=True)

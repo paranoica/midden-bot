@@ -10,7 +10,7 @@ from midden.bot import texts
 from midden.bot.delivery import deliver
 from midden.bot.deps import Repositories
 from midden.db.repositories import SEARCH_LIMIT, Project
-from midden.pipeline.log_commands import undo_last
+from midden.pipeline.log_commands import search_log, undo_last
 from midden.prompts.render import render_log
 
 DEFAULT_LOG_SIZE = 20
@@ -74,13 +74,13 @@ def build_router() -> Router:
             await message.answer(texts.FIND_NOTHING.format(needle=""))
             return
 
-        found = await asyncio.to_thread(repos.messages.search, project.id, needle)
-        if not found:
+        result = await asyncio.to_thread(search_log, repos, project.id, needle)
+        if not result.messages:
             await message.answer(texts.FIND_NOTHING.format(needle=needle))
             return
 
-        body = render_log(found, {})
-        if len(found) == SEARCH_LIMIT:
+        body = render_log(result.messages, {})
+        if result.truncated:
             body = f"{texts.FIND_TRUNCATED.format(limit=SEARCH_LIMIT)}\n\n{body}"
 
         await deliver(
