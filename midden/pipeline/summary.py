@@ -5,7 +5,8 @@ from dataclasses import dataclass
 
 from midden.bot.deps import Repositories
 from midden.db.repositories import Project, Summary
-from midden.llm.base import Tier
+from midden.llm.base import PromptKind, Tier
+from midden.llm.manual import CallContext
 from midden.llm.registry import DriverRegistry
 from midden.prompts.summary import build_summary_prompt
 
@@ -20,9 +21,11 @@ async def produce_summary(
     repositories: Repositories,
     registry: DriverRegistry,
     project: Project,
+    requester_id: int,
+    up_to_id: int | None = None,
     terms: Mapping[str, str] | None = None,
 ) -> SummaryResult:
-    messages = repositories.messages.raw_log(project.id)
+    messages = repositories.messages.raw_log(project.id, up_to_id=up_to_id)
     if not messages:
         return SummaryResult(summary=None, empty=True)
 
@@ -33,7 +36,13 @@ async def produce_summary(
         transcripts={},
         terms=terms or {},
     )
-    driver = registry.for_tier(Tier.ANALYTIC)
+    context = CallContext(
+        requester_id=requester_id,
+        kind=PromptKind.SUMMARY,
+        project_id=project.id,
+        pin=pin,
+    )
+    driver = registry.for_tier(Tier.ANALYTIC, context)
     body = await driver.complete(prompt)
 
     summary = repositories.summaries.add(

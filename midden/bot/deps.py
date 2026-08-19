@@ -6,6 +6,7 @@ from midden.config import Config
 from midden.db.connection import Database
 from midden.db.repositories import (
     CurrentProjectRepository,
+    ManualRequestRepository,
     MessageRepository,
     PendingCaptureRepository,
     ProjectRepository,
@@ -22,6 +23,7 @@ class Repositories:
     current: CurrentProjectRepository
     pending: PendingCaptureRepository
     summaries: SummaryRepository
+    manual: ManualRequestRepository
 
     @classmethod
     def build(cls, database: Database) -> Repositories:
@@ -31,6 +33,7 @@ class Repositories:
             current=CurrentProjectRepository(database),
             pending=PendingCaptureRepository(database),
             summaries=SummaryRepository(database),
+            manual=ManualRequestRepository(database),
         )
 
 

@@ -27,7 +27,7 @@ async def test_summary_is_produced_and_stored_as_a_version(
     capture_text(repositories, ALPHA, "мито", "делаем на своём железе")
     last = capture_text(repositories, ALPHA, "клоун", "бюджет 200 баксов")
 
-    result = await produce_summary(repositories, registry, project)
+    result = await produce_summary(repositories, registry, project, requester_id=ALPHA)
 
     assert result.empty is False
     assert result.summary is not None
@@ -42,7 +42,7 @@ async def test_summary_uses_the_analytic_tier(
     project = create_project(repositories, ALPHA, "midden").project
     capture_text(repositories, ALPHA, "мито", "мысль")
 
-    result = await produce_summary(repositories, registry, project)
+    result = await produce_summary(repositories, registry, project, requester_id=ALPHA)
 
     assert result.summary is not None
     assert result.summary.model != registry.for_tier(Tier.CHEAP).model
@@ -53,7 +53,7 @@ async def test_empty_project_produces_no_summary_and_calls_no_model(
 ) -> None:
     project = create_project(repositories, ALPHA, "midden").project
 
-    result = await produce_summary(repositories, registry, project)
+    result = await produce_summary(repositories, registry, project, requester_id=ALPHA)
 
     assert result.empty is True
     assert result.summary is None
@@ -65,9 +65,9 @@ async def test_each_run_adds_a_new_version_and_keeps_the_old_one(
 ) -> None:
     project = create_project(repositories, ALPHA, "midden").project
     capture_text(repositories, ALPHA, "мито", "первая мысль")
-    first = await produce_summary(repositories, registry, project)
+    first = await produce_summary(repositories, registry, project, requester_id=ALPHA)
     capture_text(repositories, ALPHA, "клоун", "вторая мысль")
-    second = await produce_summary(repositories, registry, project)
+    second = await produce_summary(repositories, registry, project, requester_id=ALPHA)
 
     versions = repositories.summaries.latest(project.id, limit=5)
 
@@ -86,7 +86,7 @@ async def test_hidden_messages_do_not_reach_the_summary(
     assert dropped.message is not None
     repositories.messages.hide(dropped.message.id)
 
-    result = await produce_summary(repositories, registry, project)
+    result = await produce_summary(repositories, registry, project, requester_id=ALPHA)
 
     assert result.summary is not None
     assert result.summary.based_on_msg_to == (kept.message.id if kept.message else 0)
