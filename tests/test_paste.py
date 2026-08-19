@@ -4,8 +4,9 @@ from pathlib import Path
 
 import pytest
 
+from midden.bot.delivery import TELEGRAM_MESSAGE_LIMIT
 from midden.bot.deps import Repositories
-from midden.bot.paste import parse_arguments
+from midden.bot.paste import parse_arguments, parse_caption
 from midden.config import (
     ENV_AUTHORS,
     ENV_BOT_TOKEN,
@@ -102,3 +103,26 @@ async def test_answering_twice_is_refused(
 
 def test_answering_an_unknown_sequence_number_is_refused(repositories: Repositories) -> None:
     assert repositories.manual.answer(999, "ответ", "sonnet-class") is None
+
+
+@pytest.mark.parametrize(
+    "caption,expected",
+    [
+        ("/paste 7", 7),
+        ("  /paste   12  ", 12),
+        ("/paste@midden_idea_bot 3", 3),
+        ("/paste", None),
+        ("/paste abc", None),
+        ("/paste 7 и ещё текст", None),
+        ("просто подпись", None),
+    ],
+)
+def test_document_caption_is_parsed(caption: str, expected: int | None) -> None:
+    assert parse_caption(caption) == expected
+
+
+def test_a_long_answer_would_not_fit_a_telegram_message() -> None:
+    long_answer = "секция\n" * 900
+
+    assert len(long_answer) > TELEGRAM_MESSAGE_LIMIT
+    assert parse_arguments(f"1 {long_answer}") is not None

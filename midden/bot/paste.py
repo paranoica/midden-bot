@@ -1,6 +1,8 @@
 from __future__ import annotations
 
-from aiogram import Router
+import re
+
+from aiogram import F, Router
 from aiogram.filters import Command, CommandObject
 from aiogram.types import Message
 
@@ -12,6 +14,14 @@ from midden.llm.fixtures import FixtureStore
 from midden.llm.manual import ManualPending
 from midden.llm.registry import DriverRegistry
 from midden.pipeline.rerun import UnsupportedRerunError, rerun
+
+CAPTION_PATTERN = re.compile(r"^/paste(?:@\w+)?\s+(\d+)\s*$")
+MAX_RESPONSE_BYTES = 2_000_000
+
+
+def parse_caption(caption: str) -> int | None:
+    match = CAPTION_PATTERN.match(caption.strip())
+    return int(match.group(1)) if match else None
 
 
 def parse_arguments(raw: str) -> tuple[int, str] | None:
@@ -29,20 +39,14 @@ def parse_arguments(raw: str) -> tuple[int, str] | None:
 def build_router() -> Router:
     router = Router(name="paste")
 
-    @router.message(Command("paste"))
-    async def handle_paste(
+    async def accept(
         message: Message,
-        command: CommandObject,
+        seq: int,
+        response: str,
         repos: Repositories,
         registry: DriverRegistry,
         config: Config,
     ) -> None:
-        parsed = parse_arguments(command.args or "")
-        if parsed is None:
-            await message.answer(texts.PASTE_USAGE)
-            return
-
-        seq, response = parsed
         request = repos.manual.get(seq)
         if request is None or request.status != "pending":
             await message.answer(texts.PASTE_UNKNOWN.format(seq=seq))
@@ -76,5 +80,47 @@ def build_router() -> Router:
             filename=f"{result.project_name}-{result.kind.replace(':', '-')}.md",
             caption=texts.RESULT_AS_FILE.format(name=result.project_name),
         )
+
+    @router.message(Command("paste"))
+    async def handle_paste(
+        message: Message,
+        command: CommandObject,
+        repos: Repositories,
+        registry: DriverRegistry,
+        config: Config,
+    ) -> None:
+        parsed = parse_arguments(command.args or "")
+        if parsed is None:
+            await message.answer(texts.PASTE_USAGE)
+            return
+
+        await accept(message, parsed[0], parsed[1], repos, registry, config)
+
+    @router.message(F.document, F.caption)
+    async def handle_paste_document(
+        message: Message,
+        repos: Repositories,
+        registry: DriverRegistry,
+        config: Config,
+    ) -> None:
+        seq = parse_caption(message.caption or "")
+        if seq is None or message.document is None or message.bot is None:
+            return
+
+        if (message.document.file_size or 0) > MAX_RESPONSE_BYTES:
+            await message.answer(texts.PASTE_FILE_TOO_BIG)
+            return
+
+        payload = await message.bot.download(message.document)
+        if payload is None:
+            await message.answer(texts.PASTE_FILE_UNREADABLE)
+            return
+
+        response = payload.read().decode("utf-8", errors="replace").strip()
+        if not response:
+            await message.answer(texts.PASTE_FILE_UNREADABLE)
+            return
+
+        await accept(message, seq, response, repos, registry, config)
 
     return router
