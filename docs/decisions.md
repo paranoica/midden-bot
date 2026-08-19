@@ -425,7 +425,7 @@
   Input pin must cover the research block too, or a re-run stops being byte-identical. Until the seam
   exists, external questions stay in section 7 as things to check, which is the current behaviour.
 
-<!-- @anchor decision:deploy-target refs:term:midden,term:raw-log -->
+<!-- @anchor decision:deploy-target refs:term:midden,term:raw-log,decision:backup-destination -->
 ### D-037 — Midden runs on a small VPS in a container, with the raw log backed up off the host
 - **Context:** Nobody in the group has a machine that stays on, so the local-first stage
   (`decision:local-first-deployment`) has no home. The requirements are tiny — long polling needs no
