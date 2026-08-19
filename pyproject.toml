@@ -7,6 +7,7 @@ requires-python = ">=3.14"
 dependencies = [
     "aiogram>=3.30",
     "aiohttp>=3.11",
+    "aiohttp-socks>=0.10",
     "python-dotenv>=1.0",
 ]
 

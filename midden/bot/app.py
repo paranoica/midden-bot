@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from aiogram import Bot, Dispatcher
+from aiogram.client.session.aiohttp import AiohttpSession
 
 from midden.bot import (
     capture,
@@ -47,4 +48,7 @@ def build_dispatcher(config: Config, database: Database) -> Dispatcher:
 
 
 def build_bot(config: Config) -> Bot:
-    return Bot(token=config.bot_token)
+    if config.proxy is None:
+        return Bot(token=config.bot_token)
+
+    return Bot(token=config.bot_token, session=AiohttpSession(proxy=config.proxy))

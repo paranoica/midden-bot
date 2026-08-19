@@ -20,6 +20,7 @@ ENV_AUDIO_DIR = "MIDDEN_AUDIO_DIR"
 ENV_FIXTURES_DIR = "MIDDEN_FIXTURES_DIR"
 ENV_MANUAL_MODEL = "MIDDEN_MANUAL_MODEL"
 ENV_EXPORT_DIR = "MIDDEN_EXPORT_DIR"
+ENV_PROXY = "MIDDEN_PROXY"
 
 REQUIRED_VARS: tuple[str, ...] = (ENV_BOT_TOKEN, ENV_AUTHORS)
 OPTIONAL_VARS: tuple[str, ...] = (
@@ -33,6 +34,7 @@ OPTIONAL_VARS: tuple[str, ...] = (
     ENV_FIXTURES_DIR,
     ENV_MANUAL_MODEL,
     ENV_EXPORT_DIR,
+    ENV_PROXY,
 )
 KNOWN_VARS: tuple[str, ...] = REQUIRED_VARS + OPTIONAL_VARS
 
@@ -63,6 +65,7 @@ class Config:
     model_analytic: str | None
     model_cheap: str | None
     manual_model: str
+    proxy: str | None
     db_path: Path
     prompts_dir: Path
     audio_dir: Path
@@ -156,6 +159,7 @@ def load_config(env: Mapping[str, str] | None = None) -> Config:
         model_analytic=_optional(env, ENV_MODEL_ANALYTIC),
         model_cheap=_optional(env, ENV_MODEL_CHEAP),
         manual_model=_optional(env, ENV_MANUAL_MODEL) or "manual",
+        proxy=_optional(env, ENV_PROXY),
         db_path=_path(env, ENV_DB_PATH, DEFAULT_DB_PATH),
         prompts_dir=_path(env, ENV_PROMPTS_DIR, DEFAULT_PROMPTS_DIR),
         audio_dir=_path(env, ENV_AUDIO_DIR, DEFAULT_AUDIO_DIR),

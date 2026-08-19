@@ -117,3 +117,13 @@ def test_dotenv_is_not_tracked_and_no_tracked_file_carries_a_bot_token() -> None
             offenders.append(str(relative))
 
     assert offenders == []
+
+
+def test_proxy_is_absent_unless_configured() -> None:
+    assert load_config(VALID_ENV).proxy is None
+
+
+def test_proxy_is_read_from_the_environment() -> None:
+    config = load_config({**VALID_ENV, "MIDDEN_PROXY": "socks5://user:pass@example.invalid:1080"})
+
+    assert config.proxy == "socks5://user:pass@example.invalid:1080"
