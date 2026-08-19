@@ -1,0 +1,964 @@
+{
+  "project": "Midden",
+  "tasks": [
+    {
+      "id": "T001",
+      "title": "Project scaffold: uv, pyproject, lint/format/type toolchain, package layout",
+      "sprint": "S1",
+      "status": "done",
+      "dependencies": [],
+      "spec_refs": {
+        "decision:python-toolchain": "e04417d74140e6e3"
+      },
+      "acceptance": [
+        "WHEN a developer runs the formatter, linter and type checker on a clean checkout THEN all three SHALL exit zero",
+        "WHEN the type checker runs THEN it SHALL run in strict mode and reject an implicit Any",
+        "WHEN the repository is inspected THEN a committed uv lockfile SHALL be present"
+      ],
+      "verify": {
+        "kind": "test",
+        "handle": "uv run ruff check . && uv run black --check . && uv run isort --check-only . && uv run mypy ."
+      },
+      "files": [
+        "pyproject.toml",
+        "uv.lock",
+        "midden/__init__.py",
+        ".python-version"
+      ],
+      "effort": "S"
+    },
+    {
+      "id": "T002",
+      "title": "Config module: environment parsing, whitelist roster, fail-fast validation",
+      "sprint": "S1",
+      "status": "todo",
+      "dependencies": [
+        "T001"
+      ],
+      "spec_refs": {
+        "decision:secrets-env-only": "1782402e0fff7b70",
+        "decision:whitelist-auth": "71553d2264b34d3f",
+        "term:author": "3d86b63da20dc3a3",
+        "term:whitelist": "40590dc62870d99a"
+      },
+      "acceptance": [
+        "WHEN a required environment variable is missing or unparseable THEN startup SHALL fail with an English error naming the variable",
+        "WHEN the author roster is parsed THEN each entry SHALL map a Telegram user id to a nickname and an empty roster SHALL be fatal",
+        "WHEN the repository is searched THEN no Telegram id, nickname, token or API key SHALL appear in any tracked file",
+        "WHEN .env.example is read THEN it SHALL document every variable the config module requires, with placeholder values only"
+      ],
+      "verify": {
+        "kind": "test",
+        "handle": "uv run pytest tests/test_config.py -q"
+      },
+      "files": [
+        "midden/config.py",
+        ".env.example",
+        "tests/test_config.py"
+      ],
+      "effort": "S"
+    },
+    {
+      "id": "T003",
+      "title": "SQLite gateway and migration 001: full schema including deferred voice columns",
+      "sprint": "S1",
+      "status": "todo",
+      "dependencies": [
+        "T001"
+      ],
+      "spec_refs": {
+        "decision:raw-log-immutable": "469da03af0235183",
+        "decision:sqlite-single-file": "dffe091e73a72d3e",
+        "decision:voice-deferred": "509408228ea3794d",
+        "term:capture": "684b3877e8815451",
+        "term:derivative": "a1bc5eca2387a4e8",
+        "term:hidden": "788fdc1b86c9e24d",
+        "term:message": "04ffb13fdb58cb09",
+        "term:project": "e543dbc2802de42e",
+        "term:raw-log": "76865f7ebe9c6a22"
+      },
+      "acceptance": [
+        "WHEN the process starts THEN pending migrations SHALL be applied in order and the applied set SHALL be recorded in the database",
+        "WHEN the connection is opened THEN WAL mode and foreign key enforcement SHALL be enabled",
+        "WHEN migration 001 has run THEN tables for projects, messages, compacts, summaries, project terms, current-project pointers and manual requests SHALL exist",
+        "WHEN the messages table is created THEN it SHALL carry source and raw_audio_path columns even though voice capture is not yet implemented",
+        "WHEN a project name is inserted that differs from an existing one only by case THEN the insert SHALL be rejected"
+      ],
+      "verify": {
+        "kind": "test",
+        "handle": "uv run pytest tests/test_migrations.py -q"
+      },
+      "files": [
+        "midden/db/__init__.py",
+        "midden/db/connection.py",
+        "midden/db/migrations/001_initial.sql",
+        "midden/db/migrate.py",
+        "tests/test_migrations.py"
+      ],
+      "effort": "M"
+    },
+    {
+      "id": "T004",
+      "title": "Repositories for projects, messages and the current-project pointer",
+      "sprint": "S1",
+      "status": "todo",
+      "dependencies": [
+        "T003"
+      ],
+      "spec_refs": {
+        "decision:per-user-current-project": "fcfd825742c08446",
+        "decision:raw-log-immutable": "469da03af0235183",
+        "term:capture": "684b3877e8815451",
+        "term:current-project": "dbd3a53448316f4f",
+        "term:derivative": "a1bc5eca2387a4e8",
+        "term:hidden": "788fdc1b86c9e24d",
+        "term:message": "04ffb13fdb58cb09",
+        "term:project": "e543dbc2802de42e",
+        "term:raw-log": "76865f7ebe9c6a22"
+      },
+      "acceptance": [
+        "WHEN a message is stored THEN the repository SHALL expose insert and hide operations only, with no update of text, author, timestamp or project and no delete",
+        "WHEN the raw log of a project is read THEN hidden messages SHALL be excluded and the order SHALL be by message id ascending",
+        "WHEN a user's current-project pointer is set THEN reading it back for that user SHALL return the same project and SHALL not affect any other user's pointer"
+      ],
+      "verify": {
+        "kind": "test",
+        "handle": "uv run pytest tests/test_repositories.py -q"
+      },
+      "files": [
+        "midden/db/repositories.py",
+        "tests/test_repositories.py"
+      ],
+      "effort": "M"
+    },
+    {
+      "id": "T005",
+      "title": "Whitelist middleware: ignore every update from a non-whitelisted id",
+      "sprint": "S1",
+      "status": "todo",
+      "dependencies": [
+        "T002"
+      ],
+      "spec_refs": {
+        "decision:whitelist-auth": "71553d2264b34d3f",
+        "term:author": "3d86b63da20dc3a3",
+        "term:whitelist": "40590dc62870d99a"
+      },
+      "acceptance": [
+        "WHEN an update arrives from a user id outside the whitelist THEN no handler SHALL run and no reply SHALL be sent",
+        "WHEN an update arrives from a whitelisted user id THEN the resolved author nickname SHALL be available to the handler"
+      ],
+      "verify": {
+        "kind": "test",
+        "handle": "uv run pytest tests/test_whitelist.py -q"
+      },
+      "files": [
+        "midden/bot/middleware.py",
+        "tests/test_whitelist.py"
+      ],
+      "effort": "S"
+    },
+    {
+      "id": "T006",
+      "title": "Capture handler: any non-command message lands in the raw log verbatim",
+      "sprint": "S1",
+      "status": "todo",
+      "dependencies": [
+        "T004",
+        "T005"
+      ],
+      "spec_refs": {
+        "decision:capture-never-blocks": "33376d702348e9e6",
+        "decision:frictionless-capture": "3706c6ef5075f975",
+        "decision:language-split": "608821f7e6dbae63",
+        "term:capture": "684b3877e8815451",
+        "term:current-project": "dbd3a53448316f4f",
+        "term:llm-driver": "5f882bb206344096",
+        "term:message": "04ffb13fdb58cb09",
+        "term:midden": "2edddf2f7daeb40b",
+        "term:raw-log": "76865f7ebe9c6a22"
+      },
+      "acceptance": [
+        "WHEN a whitelisted user sends a message that is not a command THEN it SHALL be stored in that user's current project exactly as received, with its author and timestamp",
+        "WHEN a message is captured THEN no model call and no network fetch SHALL occur before the database commit",
+        "WHEN a user with no current project set sends a message THEN the bot SHALL prompt them to choose a project in Russian and SHALL NOT guess one",
+        "WHEN the configured LLM driver is unreachable THEN capture SHALL still succeed"
+      ],
+      "verify": {
+        "kind": "test",
+        "handle": "uv run pytest tests/test_capture.py -q"
+      },
+      "files": [
+        "midden/bot/capture.py",
+        "midden/bot/texts.py",
+        "tests/test_capture.py"
+      ],
+      "effort": "M"
+    },
+    {
+      "id": "T007",
+      "title": "Project commands: /new and /use with an inline project picker",
+      "sprint": "S1",
+      "status": "todo",
+      "dependencies": [
+        "T004",
+        "T005"
+      ],
+      "spec_refs": {
+        "decision:language-split": "608821f7e6dbae63",
+        "decision:per-user-current-project": "fcfd825742c08446",
+        "term:capture": "684b3877e8815451",
+        "term:current-project": "dbd3a53448316f4f",
+        "term:midden": "2edddf2f7daeb40b",
+        "term:project": "e543dbc2802de42e"
+      },
+      "acceptance": [
+        "WHEN a user issues /new with a name THEN a project SHALL be created and SHALL become that user's current project",
+        "WHEN a user issues /new with a name that already exists ignoring case THEN the bot SHALL refuse and SHALL NOT create a duplicate",
+        "WHEN a user issues /use THEN an inline keyboard of existing projects SHALL be shown and selecting one SHALL switch only that user's current project"
+      ],
+      "verify": {
+        "kind": "test",
+        "handle": "uv run pytest tests/test_projects.py -q"
+      },
+      "files": [
+        "midden/bot/projects.py",
+        "midden/bot/texts.py",
+        "tests/test_projects.py"
+      ],
+      "effort": "M"
+    },
+    {
+      "id": "T008",
+      "title": "LLM driver Protocol, Fake driver, and tier selection",
+      "sprint": "S1",
+      "status": "todo",
+      "dependencies": [
+        "T002"
+      ],
+      "spec_refs": {
+        "decision:llm-driver-seam": "f6f9fe19e60b670f",
+        "decision:model-tiering": "68124323e9f3593f",
+        "term:fake-driver": "0e2bcb5c20d015f9",
+        "term:fixture": "91fc09e22b72f345",
+        "term:llm-driver": "5f882bb206344096",
+        "term:manual-driver": "4ef2f61f5b14222a",
+        "term:model-tier": "a48558daa737fdfa"
+      },
+      "acceptance": [
+        "WHEN any part of the system needs a model THEN it SHALL call the driver Protocol whose only method is complete, taking a prompt string and returning a string",
+        "WHEN the driver is selected by environment variable THEN switching the value SHALL change the implementation with no other code change",
+        "WHEN the Fake driver is active THEN it SHALL return a deterministic response derived from the prompt and SHALL make no network call",
+        "WHEN a call site requests a model THEN it SHALL declare its tier as cheap or analytic and the tiers SHALL be configurable independently",
+        "WHEN the codebase is searched THEN no module outside midden/llm SHALL import a provider SDK"
+      ],
+      "verify": {
+        "kind": "test",
+        "handle": "uv run pytest tests/test_llm_drivers.py -q"
+      },
+      "files": [
+        "midden/llm/__init__.py",
+        "midden/llm/base.py",
+        "midden/llm/fake.py",
+        "midden/llm/registry.py",
+        "tests/test_llm_drivers.py"
+      ],
+      "effort": "M"
+    },
+    {
+      "id": "T009",
+      "title": "Prompt assembly: shared message renderer and the summary prompt builder",
+      "sprint": "S1",
+      "status": "todo",
+      "dependencies": [
+        "T008"
+      ],
+      "spec_refs": {
+        "decision:authorship-in-prompt": "8b86ba7c5e2a01bc",
+        "decision:fixed-summary-schema": "575ae0c1ada2d08b",
+        "decision:language-split": "608821f7e6dbae63",
+        "term:author": "3d86b63da20dc3a3",
+        "term:message": "04ffb13fdb58cb09",
+        "term:midden": "2edddf2f7daeb40b",
+        "term:summary": "9b5cfeab77af5164",
+        "term:summary-schema": "49beff8ae0b0b836"
+      },
+      "acceptance": [
+        "WHEN messages are rendered for any prompt THEN each SHALL appear with its author nickname and date through one shared renderer",
+        "WHEN the summary prompt is built THEN it SHALL instruct the model in English to produce all nine schema sections in fixed order in Russian",
+        "WHEN a section has no material THEN the prompt SHALL require the section to be emitted as explicitly empty rather than omitted",
+        "WHEN a hidden message exists in the project THEN it SHALL NOT appear in any assembled prompt"
+      ],
+      "verify": {
+        "kind": "test",
+        "handle": "uv run pytest tests/test_prompts.py -q"
+      },
+      "files": [
+        "midden/prompts/__init__.py",
+        "midden/prompts/render.py",
+        "midden/prompts/summary.py",
+        "tests/test_prompts.py"
+      ],
+      "effort": "M"
+    },
+    {
+      "id": "T010",
+      "title": "/sum over the full raw log, stored as a summary version",
+      "sprint": "S1",
+      "status": "todo",
+      "dependencies": [
+        "T006",
+        "T007",
+        "T009"
+      ],
+      "spec_refs": {
+        "decision:fixed-summary-schema": "575ae0c1ada2d08b",
+        "decision:two-tier-summarization": "631c6f59318285f0",
+        "term:compact": "7e3549da1b15fcec",
+        "term:iso-week": "b7f1c7725d5ae073",
+        "term:raw-log": "76865f7ebe9c6a22",
+        "term:summary": "9b5cfeab77af5164",
+        "term:summary-schema": "49beff8ae0b0b836"
+      },
+      "acceptance": [
+        "WHEN a user issues /sum THEN a summary SHALL be produced from the current project's full raw log and delivered in the chat",
+        "WHEN a summary is produced THEN it SHALL be stored as a new version recording its creation time, the highest message id it covered and the model identifier",
+        "WHEN /sum is issued for a project with no messages THEN the bot SHALL say so and SHALL NOT call the model"
+      ],
+      "verify": {
+        "kind": "test",
+        "handle": "uv run pytest tests/test_sum.py -q"
+      },
+      "files": [
+        "midden/pipeline/summary.py",
+        "midden/bot/summary.py",
+        "midden/db/repositories.py",
+        "tests/test_sum.py"
+      ],
+      "effort": "M"
+    },
+    {
+      "id": "T011",
+      "title": "Runnable bot entrypoint with long polling and a local Dockerfile",
+      "sprint": "S1",
+      "status": "todo",
+      "dependencies": [
+        "T010"
+      ],
+      "spec_refs": {
+        "decision:local-first-deployment": "855c5218ba337c2f",
+        "decision:secrets-env-only": "1782402e0fff7b70",
+        "term:author": "3d86b63da20dc3a3",
+        "term:midden": "2edddf2f7daeb40b",
+        "term:whitelist": "40590dc62870d99a"
+      },
+      "acceptance": [
+        "WHEN the entrypoint is run with a valid environment THEN the bot SHALL start long polling and register every implemented handler",
+        "WHEN the container image is built and run with an environment file and a mounted data volume THEN it SHALL behave identically to the local run",
+        "WHEN the bot starts THEN it SHALL NOT require a public address or a webhook"
+      ],
+      "verify": {
+        "kind": "manual",
+        "handle": "run the bot against a test bot token, send a message, confirm it lands in the log"
+      },
+      "files": [
+        "midden/__main__.py",
+        "midden/bot/app.py",
+        "Dockerfile",
+        ".dockerignore"
+      ],
+      "effort": "M"
+    },
+    {
+      "id": "T012",
+      "title": "Wire up CI (.github/workflows/ci.yml)",
+      "sprint": "S1",
+      "status": "todo",
+      "dependencies": [
+        "T001"
+      ],
+      "spec_refs": {
+        "decision:python-toolchain": "e04417d74140e6e3"
+      },
+      "acceptance": [
+        "WHEN a pull request is opened THEN CI SHALL run lint, format check, type check and tests and report a status check",
+        "WHEN the spec gate workflow runs THEN it SHALL fail the build on any CRITICAL finding from the deterministic spec analysis"
+      ],
+      "verify": {
+        "kind": "manual",
+        "handle": "push a branch and confirm both the ci and spec-gate workflows go green"
+      },
+      "files": [
+        ".github/workflows/ci.yml",
+        ".github/workflows/spec-gate.yml"
+      ],
+      "effort": "S"
+    },
+    {
+      "id": "T013",
+      "title": "Manual driver: write prompts to disk, persist the pending request",
+      "sprint": "S2",
+      "status": "todo",
+      "dependencies": [
+        "T008",
+        "T003"
+      ],
+      "spec_refs": {
+        "decision:llm-driver-seam": "f6f9fe19e60b670f",
+        "decision:manual-driver-workflow": "b6d7bc6abd097a18",
+        "term:fake-driver": "0e2bcb5c20d015f9",
+        "term:fixture": "91fc09e22b72f345",
+        "term:llm-driver": "5f882bb206344096",
+        "term:manual-driver": "4ef2f61f5b14222a"
+      },
+      "acceptance": [
+        "WHEN the Manual driver receives a prompt THEN it SHALL write the prompt to prompts/out_NNN.txt with a monotonic sequence number and deliver it to the operator",
+        "WHEN a prompt is issued THEN a pending request row SHALL be persisted so it survives a process restart",
+        "WHEN the operator is notified THEN the message SHALL state the sequence number needed to answer it"
+      ],
+      "verify": {
+        "kind": "test",
+        "handle": "uv run pytest tests/test_manual_driver.py -q"
+      },
+      "files": [
+        "midden/llm/manual.py",
+        "midden/db/repositories.py",
+        "tests/test_manual_driver.py"
+      ],
+      "effort": "M"
+    },
+    {
+      "id": "T014",
+      "title": "/paste command: feed a human-supplied response back into the pipeline",
+      "sprint": "S2",
+      "status": "todo",
+      "dependencies": [
+        "T013",
+        "T010"
+      ],
+      "spec_refs": {
+        "decision:manual-driver-workflow": "b6d7bc6abd097a18",
+        "term:fixture": "91fc09e22b72f345",
+        "term:llm-driver": "5f882bb206344096",
+        "term:manual-driver": "4ef2f61f5b14222a"
+      },
+      "acceptance": [
+        "WHEN the operator issues /paste with a sequence number and a response THEN the response SHALL be stored exactly where an API response would have been stored and the pipeline SHALL continue from that point",
+        "WHEN /paste names an unknown or already answered sequence number THEN the bot SHALL refuse and SHALL NOT overwrite an existing response",
+        "WHEN a response is accepted THEN the resulting artifact SHALL be indistinguishable from one produced by a real provider driver"
+      ],
+      "verify": {
+        "kind": "test",
+        "handle": "uv run pytest tests/test_paste.py -q"
+      },
+      "files": [
+        "midden/bot/paste.py",
+        "midden/llm/manual.py",
+        "tests/test_paste.py"
+      ],
+      "effort": "M"
+    },
+    {
+      "id": "T015",
+      "title": "Replay driver and the fixtures store",
+      "sprint": "S2",
+      "status": "todo",
+      "dependencies": [
+        "T008"
+      ],
+      "spec_refs": {
+        "decision:llm-driver-seam": "f6f9fe19e60b670f",
+        "decision:synthetic-corpus-testing": "f4067bba05e85d7c",
+        "term:compact": "7e3549da1b15fcec",
+        "term:contradiction": "331220da426b0c40",
+        "term:fake-driver": "0e2bcb5c20d015f9",
+        "term:fixture": "91fc09e22b72f345",
+        "term:llm-driver": "5f882bb206344096",
+        "term:manual-driver": "4ef2f61f5b14222a",
+        "term:synthetic-corpus": "ee68be2091d56681"
+      },
+      "acceptance": [
+        "WHEN the Replay driver receives a prompt matching a stored fixture THEN it SHALL return the recorded response without a network call",
+        "WHEN the Replay driver receives a prompt with no matching fixture THEN it SHALL fail loudly rather than fabricate a response",
+        "WHEN a fixture is recorded THEN it SHALL contain no real Telegram id, nickname, token or key"
+      ],
+      "verify": {
+        "kind": "test",
+        "handle": "uv run pytest tests/test_replay_driver.py -q"
+      },
+      "files": [
+        "midden/llm/replay.py",
+        "fixtures/README.md",
+        "tests/test_replay_driver.py"
+      ],
+      "effort": "S"
+    },
+    {
+      "id": "T016",
+      "title": "Synthetic corpus generator with a manifest of planted defects",
+      "sprint": "S2",
+      "status": "todo",
+      "dependencies": [
+        "T004"
+      ],
+      "spec_refs": {
+        "decision:secrets-env-only": "1782402e0fff7b70",
+        "decision:synthetic-corpus-testing": "f4067bba05e85d7c",
+        "term:author": "3d86b63da20dc3a3",
+        "term:compact": "7e3549da1b15fcec",
+        "term:contradiction": "331220da426b0c40",
+        "term:fixture": "91fc09e22b72f345",
+        "term:synthetic-corpus": "ee68be2091d56681",
+        "term:whitelist": "40590dc62870d99a"
+      },
+      "acceptance": [
+        "WHEN the generator runs THEN it SHALL produce roughly 300 messages spanning three months from three invented authors, including noise and abandoned threads",
+        "WHEN the corpus is generated THEN a manifest SHALL record every planted contradiction and discarded option with the message ids that carry each side",
+        "WHEN the generator is run twice with the same seed THEN it SHALL produce an identical corpus",
+        "WHEN the corpus is loaded into a database THEN it SHALL be usable by every read-time command without special casing"
+      ],
+      "verify": {
+        "kind": "test",
+        "handle": "uv run pytest tests/test_corpus.py -q"
+      },
+      "files": [
+        "tools/gen_corpus.py",
+        "tests/fixtures/corpus/",
+        "tests/test_corpus.py"
+      ],
+      "effort": "M"
+    },
+    {
+      "id": "T017",
+      "title": "Prompt verification harness scoring planted-defect recall",
+      "sprint": "S2",
+      "status": "todo",
+      "dependencies": [
+        "T016",
+        "T014"
+      ],
+      "spec_refs": {
+        "decision:contradiction-first": "ee7b458f5ddc7efa",
+        "decision:synthetic-corpus-testing": "f4067bba05e85d7c",
+        "term:compact": "7e3549da1b15fcec",
+        "term:contradiction": "331220da426b0c40",
+        "term:discarded-option": "d6da148f270f17c4",
+        "term:fixture": "91fc09e22b72f345",
+        "term:model-tier": "a48558daa737fdfa",
+        "term:summary-schema": "49beff8ae0b0b836",
+        "term:synthetic-corpus": "ee68be2091d56681"
+      },
+      "acceptance": [
+        "WHEN the harness runs a prompt against the synthetic corpus THEN it SHALL report how many planted contradictions and discarded options the output recovered",
+        "WHEN two prompt revisions are scored THEN their recall SHALL be directly comparable on the same corpus",
+        "WHEN a produced summary omits a section or reorders sections THEN the harness SHALL report a schema violation"
+      ],
+      "verify": {
+        "kind": "test",
+        "handle": "uv run pytest tests/test_prompt_harness.py -q"
+      },
+      "files": [
+        "tools/score_prompts.py",
+        "tests/test_prompt_harness.py"
+      ],
+      "effort": "M"
+    },
+    {
+      "id": "T018",
+      "title": "ISO-week compaction: compact prompt, writer, and freezing",
+      "sprint": "S3",
+      "status": "todo",
+      "dependencies": [
+        "T009",
+        "T004"
+      ],
+      "spec_refs": {
+        "decision:frozen-compacts": "00203010ec6c5af0",
+        "decision:two-tier-summarization": "631c6f59318285f0",
+        "term:compact": "7e3549da1b15fcec",
+        "term:derivative": "a1bc5eca2387a4e8",
+        "term:iso-week": "b7f1c7725d5ae073",
+        "term:raw-log": "76865f7ebe9c6a22",
+        "term:summary": "9b5cfeab77af5164"
+      },
+      "acceptance": [
+        "WHEN a complete ISO week of a project is compacted THEN one compact SHALL be written recording the period, the message id range and frozen state",
+        "WHEN the compact prompt is built THEN it SHALL ask for decisions, forks, rejected options and open threads rather than a retelling",
+        "WHEN a compact already exists for a project and ISO week THEN no code path SHALL update, delete or regenerate it",
+        "WHEN the current incomplete ISO week is considered THEN it SHALL NOT be compacted"
+      ],
+      "verify": {
+        "kind": "test",
+        "handle": "uv run pytest tests/test_compaction.py -q"
+      },
+      "files": [
+        "midden/pipeline/compaction.py",
+        "midden/prompts/compact.py",
+        "tests/test_compaction.py"
+      ],
+      "effort": "L"
+    },
+    {
+      "id": "T019",
+      "title": "Lazy compaction trigger and two-tier summary assembly",
+      "sprint": "S3",
+      "status": "todo",
+      "dependencies": [
+        "T018",
+        "T010"
+      ],
+      "spec_refs": {
+        "decision:language-split": "608821f7e6dbae63",
+        "decision:lazy-compaction": "76fd6cad54ae08f0",
+        "decision:two-tier-summarization": "631c6f59318285f0",
+        "term:compact": "7e3549da1b15fcec",
+        "term:iso-week": "b7f1c7725d5ae073",
+        "term:midden": "2edddf2f7daeb40b",
+        "term:raw-log": "76865f7ebe9c6a22",
+        "term:summary": "9b5cfeab77af5164"
+      },
+      "acceptance": [
+        "WHEN /sum is issued and complete ISO weeks lack compacts THEN those weeks SHALL be compacted oldest first before the summary is assembled",
+        "WHEN a summary is assembled THEN its input SHALL be every compact of the project plus only the messages written after the last compacted week",
+        "WHEN compaction of several weeks is triggered at once THEN the bot SHALL tell the user in Russian that it is working",
+        "WHEN a summary is stored THEN it SHALL record which compacts it was based on"
+      ],
+      "verify": {
+        "kind": "test",
+        "handle": "uv run pytest tests/test_lazy_compaction.py -q"
+      },
+      "files": [
+        "midden/pipeline/summary.py",
+        "midden/pipeline/compaction.py",
+        "tests/test_lazy_compaction.py"
+      ],
+      "effort": "M"
+    },
+    {
+      "id": "T020",
+      "title": "/gaps: contradictions and holes reported on their own",
+      "sprint": "S3",
+      "status": "todo",
+      "dependencies": [
+        "T019"
+      ],
+      "spec_refs": {
+        "decision:contradiction-first": "ee7b458f5ddc7efa",
+        "term:contradiction": "331220da426b0c40",
+        "term:discarded-option": "d6da148f270f17c4",
+        "term:model-tier": "a48558daa737fdfa",
+        "term:summary-schema": "49beff8ae0b0b836"
+      },
+      "acceptance": [
+        "WHEN a user issues /gaps THEN the bot SHALL report only contradictions, unresolved questions and unstated assumptions for the current project",
+        "WHEN a contradiction is reported THEN both sides SHALL be quoted with their dates and authors rather than paraphrased",
+        "WHEN no contradiction is found THEN the bot SHALL say so plainly and SHALL NOT invent one"
+      ],
+      "verify": {
+        "kind": "test",
+        "handle": "uv run pytest tests/test_gaps.py -q"
+      },
+      "files": [
+        "midden/prompts/gaps.py",
+        "midden/bot/gaps.py",
+        "tests/test_gaps.py"
+      ],
+      "effort": "M"
+    },
+    {
+      "id": "T021",
+      "title": "/diff: what changed between two summary versions",
+      "sprint": "S3",
+      "status": "todo",
+      "dependencies": [
+        "T019"
+      ],
+      "spec_refs": {
+        "decision:fixed-summary-schema": "575ae0c1ada2d08b",
+        "term:summary": "9b5cfeab77af5164",
+        "term:summary-schema": "49beff8ae0b0b836"
+      },
+      "acceptance": [
+        "WHEN a user issues /diff THEN the bot SHALL compare the two most recent summary versions of the current project section by section",
+        "WHEN fewer than two summary versions exist THEN the bot SHALL say so and SHALL NOT call the model",
+        "WHEN a section is unchanged THEN it SHALL be reported as unchanged rather than repeated in full"
+      ],
+      "verify": {
+        "kind": "test",
+        "handle": "uv run pytest tests/test_diff.py -q"
+      },
+      "files": [
+        "midden/pipeline/diff.py",
+        "midden/bot/diff.py",
+        "tests/test_diff.py"
+      ],
+      "effort": "M"
+    },
+    {
+      "id": "T022",
+      "title": "/export: deterministic Markdown bundle of log and summary",
+      "sprint": "S4",
+      "status": "todo",
+      "dependencies": [
+        "T010"
+      ],
+      "spec_refs": {
+        "decision:authorship-in-prompt": "8b86ba7c5e2a01bc",
+        "decision:markdown-export-durability": "b9808b50da04d5c5",
+        "term:author": "3d86b63da20dc3a3",
+        "term:export-bundle": "1a8a899c17b8320d",
+        "term:message": "04ffb13fdb58cb09",
+        "term:raw-log": "76865f7ebe9c6a22",
+        "term:summary": "9b5cfeab77af5164"
+      },
+      "acceptance": [
+        "WHEN a user issues /export THEN the bot SHALL deliver a Markdown log of the project and its latest summary as files",
+        "WHEN the log is rendered THEN every message SHALL carry its author and date and hidden messages SHALL be excluded",
+        "WHEN the same project is exported twice with no new messages THEN the rendered files SHALL be byte-identical",
+        "WHEN the export renders THEN no model call SHALL be made"
+      ],
+      "verify": {
+        "kind": "test",
+        "handle": "uv run pytest tests/test_export.py -q"
+      },
+      "files": [
+        "midden/export/markdown.py",
+        "midden/bot/export.py",
+        "tests/test_export.py"
+      ],
+      "effort": "M"
+    },
+    {
+      "id": "T023",
+      "title": "Log navigation commands: /log, /find, /undo",
+      "sprint": "S4",
+      "status": "todo",
+      "dependencies": [
+        "T006"
+      ],
+      "spec_refs": {
+        "decision:language-split": "608821f7e6dbae63",
+        "decision:raw-log-immutable": "469da03af0235183",
+        "term:derivative": "a1bc5eca2387a4e8",
+        "term:hidden": "788fdc1b86c9e24d",
+        "term:message": "04ffb13fdb58cb09",
+        "term:midden": "2edddf2f7daeb40b",
+        "term:raw-log": "76865f7ebe9c6a22"
+      },
+      "acceptance": [
+        "WHEN a user issues /log with a count THEN the bot SHALL show that many most recent non-hidden messages of the current project with authors and dates",
+        "WHEN a user issues /find with a term THEN the bot SHALL return matching non-hidden messages of the current project",
+        "WHEN a user issues /undo THEN their own most recent message SHALL be marked hidden and the row SHALL remain in the database",
+        "WHEN /undo is issued and the user has no message in the current project THEN the bot SHALL say so and change nothing"
+      ],
+      "verify": {
+        "kind": "test",
+        "handle": "uv run pytest tests/test_log_commands.py -q"
+      },
+      "files": [
+        "midden/bot/log_commands.py",
+        "tests/test_log_commands.py"
+      ],
+      "effort": "M"
+    },
+    {
+      "id": "T024",
+      "title": "Derived views: /q, /team, /pitch",
+      "sprint": "S4",
+      "status": "todo",
+      "dependencies": [
+        "T019"
+      ],
+      "spec_refs": {
+        "decision:contradiction-first": "ee7b458f5ddc7efa",
+        "decision:fixed-summary-schema": "575ae0c1ada2d08b",
+        "term:contradiction": "331220da426b0c40",
+        "term:discarded-option": "d6da148f270f17c4",
+        "term:model-tier": "a48558daa737fdfa",
+        "term:summary": "9b5cfeab77af5164",
+        "term:summary-schema": "49beff8ae0b0b836"
+      },
+      "acceptance": [
+        "WHEN a user issues /q THEN the bot SHALL list the open questions of the current project and who raised each",
+        "WHEN a user issues /team THEN the bot SHALL list the roles the described scope implies and which are unfilled",
+        "WHEN a user issues /pitch THEN the bot SHALL produce a pitch-shaped condensation of the current project",
+        "WHEN any of these commands runs THEN it SHALL reuse the two-tier assembled input rather than re-reading the whole raw log"
+      ],
+      "verify": {
+        "kind": "test",
+        "handle": "uv run pytest tests/test_derived_views.py -q"
+      },
+      "files": [
+        "midden/prompts/views.py",
+        "midden/bot/views.py",
+        "tests/test_derived_views.py"
+      ],
+      "effort": "M"
+    },
+    {
+      "id": "T025",
+      "title": "Project-term extraction into a per-project lexicon",
+      "sprint": "S4",
+      "status": "todo",
+      "dependencies": [
+        "T018"
+      ],
+      "spec_refs": {
+        "decision:model-tiering": "68124323e9f3593f",
+        "decision:two-tier-summarization": "631c6f59318285f0",
+        "term:compact": "7e3549da1b15fcec",
+        "term:iso-week": "b7f1c7725d5ae073",
+        "term:llm-driver": "5f882bb206344096",
+        "term:model-tier": "a48558daa737fdfa",
+        "term:raw-log": "76865f7ebe9c6a22",
+        "term:summary": "9b5cfeab77af5164"
+      },
+      "acceptance": [
+        "WHEN a compact is written THEN project terms SHALL be extracted from the same week and stored with their meaning and first-seen message id",
+        "WHEN a term already exists for a project THEN it SHALL NOT be duplicated and its first-seen message id SHALL NOT move later",
+        "WHEN term extraction runs THEN it SHALL use the cheap model tier"
+      ],
+      "verify": {
+        "kind": "test",
+        "handle": "uv run pytest tests/test_project_terms.py -q"
+      },
+      "files": [
+        "midden/pipeline/terms.py",
+        "midden/prompts/terms.py",
+        "tests/test_project_terms.py"
+      ],
+      "effort": "M"
+    },
+    {
+      "id": "T026",
+      "title": "Link capture: store fetched title and opening paragraph beside the message",
+      "sprint": "S4",
+      "status": "todo",
+      "dependencies": [
+        "T006"
+      ],
+      "spec_refs": {
+        "decision:capture-never-blocks": "33376d702348e9e6",
+        "decision:link-enrichment": "19d9928aea24513e",
+        "term:capture": "684b3877e8815451",
+        "term:link-capture": "5a62256c3802b08d",
+        "term:llm-driver": "5f882bb206344096",
+        "term:message": "04ffb13fdb58cb09",
+        "term:raw-log": "76865f7ebe9c6a22"
+      },
+      "acceptance": [
+        "WHEN a captured message contains a URL THEN the page title and opening paragraph SHALL be fetched after the commit and stored beside the message text",
+        "WHEN the fetch fails or times out THEN the failure SHALL be logged and the capture SHALL remain successful",
+        "WHEN a prompt or export renders a message with link content THEN the fetched content SHALL be included rather than the bare URL"
+      ],
+      "verify": {
+        "kind": "test",
+        "handle": "uv run pytest tests/test_link_capture.py -q"
+      },
+      "files": [
+        "midden/pipeline/links.py",
+        "midden/db/migrations/002_link_content.sql",
+        "tests/test_link_capture.py"
+      ],
+      "effort": "M"
+    },
+    {
+      "id": "T027",
+      "title": "Provider driver for the real analytic and cheap tiers",
+      "sprint": "S5",
+      "status": "todo",
+      "dependencies": [
+        "T017"
+      ],
+      "spec_refs": {
+        "decision:llm-driver-seam": "f6f9fe19e60b670f",
+        "decision:llm-provider": "8817c58a037e78fd",
+        "decision:model-tiering": "68124323e9f3593f",
+        "term:fake-driver": "0e2bcb5c20d015f9",
+        "term:fixture": "91fc09e22b72f345",
+        "term:llm-driver": "5f882bb206344096",
+        "term:manual-driver": "4ef2f61f5b14222a",
+        "term:model-tier": "a48558daa737fdfa"
+      },
+      "acceptance": [
+        "WHEN the provider driver is selected by environment variable THEN model calls SHALL reach the configured provider with no other code change",
+        "WHEN a provider call fails or is rate limited THEN the failure SHALL be surfaced in Russian to the user and SHALL NOT corrupt or partially write any derivative",
+        "WHEN the analytic and cheap tiers are configured to different models THEN each call site SHALL reach the model of its declared tier"
+      ],
+      "verify": {
+        "kind": "test",
+        "handle": "uv run pytest tests/test_provider_driver.py -q"
+      },
+      "files": [
+        "midden/llm/provider.py",
+        "tests/test_provider_driver.py"
+      ],
+      "effort": "M"
+    },
+    {
+      "id": "T028",
+      "title": "Voice capture: transcription into the raw log",
+      "sprint": "S5",
+      "status": "todo",
+      "dependencies": [
+        "T006",
+        "T027"
+      ],
+      "spec_refs": {
+        "decision:audio-retention": "4af0666195d667ed",
+        "decision:transcription-provider": "f65a1d3ac1c86c7a",
+        "decision:voice-deferred": "509408228ea3794d",
+        "term:capture": "684b3877e8815451",
+        "term:message": "04ffb13fdb58cb09"
+      },
+      "acceptance": [
+        "WHEN a whitelisted user sends a voice message THEN the audio SHALL be stored and the message row SHALL be written with source voice",
+        "WHEN transcription completes THEN the transcript SHALL become the message text and SHALL be indistinguishable downstream from a typed message",
+        "WHEN transcription fails THEN the message SHALL remain in the log with its audio path so it can be retried"
+      ],
+      "verify": {
+        "kind": "test",
+        "handle": "uv run pytest tests/test_voice.py -q"
+      },
+      "files": [
+        "midden/bot/voice.py",
+        "midden/pipeline/transcribe.py",
+        "tests/test_voice.py"
+      ],
+      "effort": "L"
+    },
+    {
+      "id": "T029",
+      "title": "Deployment and backup of the database and export bundles",
+      "sprint": "S5",
+      "status": "todo",
+      "dependencies": [
+        "T011",
+        "T022"
+      ],
+      "spec_refs": {
+        "decision:deploy-target": "1016c90da962241d",
+        "decision:export-git-remote": "8a74c4b7be8972a1",
+        "decision:markdown-export-durability": "b9808b50da04d5c5",
+        "term:export-bundle": "1a8a899c17b8320d",
+        "term:raw-log": "76865f7ebe9c6a22",
+        "term:summary": "9b5cfeab77af5164"
+      },
+      "acceptance": [
+        "WHEN the bot is deployed to the chosen target THEN it SHALL run unattended with its environment supplied out of band and its data on persistent storage",
+        "WHEN a backup runs THEN the database file and the current export bundles SHALL be captured and the procedure to restore them SHALL be documented",
+        "WHEN the deployment is inspected THEN no secret SHALL be present in any tracked file"
+      ],
+      "verify": {
+        "kind": "manual",
+        "handle": "deploy, restart the host, confirm the bot resumes and the raw log is intact"
+      },
+      "files": [
+        "Dockerfile",
+        "docs/deploy.md",
+        "tools/backup.sh"
+      ],
+      "effort": "M"
+    }
+  ]
+}

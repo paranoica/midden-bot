@@ -1,0 +1,169 @@
+<!-- GENERATED from genesis.tasks.json by backlog.py — DO NOT EDIT BY HAND. Change task state via: backlog.py status <id> <state> -->
+
+# Plan — Midden
+
+## S1
+- [x] **T001** Project scaffold: uv, pyproject, lint/format/type toolchain, package layout
+    - _accept:_ WHEN a developer runs the formatter, linter and type checker on a clean checkout THEN all three SHALL exit zero
+    - _accept:_ WHEN the type checker runs THEN it SHALL run in strict mode and reject an implicit Any
+    - _accept:_ WHEN the repository is inspected THEN a committed uv lockfile SHALL be present
+    - _verify (test):_ uv run ruff check . && uv run black --check . && uv run isort --check-only . && uv run mypy .
+- [ ] **T002** Config module: environment parsing, whitelist roster, fail-fast validation ← T001
+    - _accept:_ WHEN a required environment variable is missing or unparseable THEN startup SHALL fail with an English error naming the variable
+    - _accept:_ WHEN the author roster is parsed THEN each entry SHALL map a Telegram user id to a nickname and an empty roster SHALL be fatal
+    - _accept:_ WHEN the repository is searched THEN no Telegram id, nickname, token or API key SHALL appear in any tracked file
+    - _accept:_ WHEN .env.example is read THEN it SHALL document every variable the config module requires, with placeholder values only
+    - _verify (test):_ uv run pytest tests/test_config.py -q
+- [ ] **T003** SQLite gateway and migration 001: full schema including deferred voice columns ← T001
+    - _accept:_ WHEN the process starts THEN pending migrations SHALL be applied in order and the applied set SHALL be recorded in the database
+    - _accept:_ WHEN the connection is opened THEN WAL mode and foreign key enforcement SHALL be enabled
+    - _accept:_ WHEN migration 001 has run THEN tables for projects, messages, compacts, summaries, project terms, current-project pointers and manual requests SHALL exist
+    - _accept:_ WHEN the messages table is created THEN it SHALL carry source and raw_audio_path columns even though voice capture is not yet implemented
+    - _accept:_ WHEN a project name is inserted that differs from an existing one only by case THEN the insert SHALL be rejected
+    - _verify (test):_ uv run pytest tests/test_migrations.py -q
+- [ ] **T004** Repositories for projects, messages and the current-project pointer ← T003
+    - _accept:_ WHEN a message is stored THEN the repository SHALL expose insert and hide operations only, with no update of text, author, timestamp or project and no delete
+    - _accept:_ WHEN the raw log of a project is read THEN hidden messages SHALL be excluded and the order SHALL be by message id ascending
+    - _accept:_ WHEN a user's current-project pointer is set THEN reading it back for that user SHALL return the same project and SHALL not affect any other user's pointer
+    - _verify (test):_ uv run pytest tests/test_repositories.py -q
+- [ ] **T005** Whitelist middleware: ignore every update from a non-whitelisted id ← T002
+    - _accept:_ WHEN an update arrives from a user id outside the whitelist THEN no handler SHALL run and no reply SHALL be sent
+    - _accept:_ WHEN an update arrives from a whitelisted user id THEN the resolved author nickname SHALL be available to the handler
+    - _verify (test):_ uv run pytest tests/test_whitelist.py -q
+- [ ] **T006** Capture handler: any non-command message lands in the raw log verbatim ← T004, T005
+    - _accept:_ WHEN a whitelisted user sends a message that is not a command THEN it SHALL be stored in that user's current project exactly as received, with its author and timestamp
+    - _accept:_ WHEN a message is captured THEN no model call and no network fetch SHALL occur before the database commit
+    - _accept:_ WHEN a user with no current project set sends a message THEN the bot SHALL prompt them to choose a project in Russian and SHALL NOT guess one
+    - _accept:_ WHEN the configured LLM driver is unreachable THEN capture SHALL still succeed
+    - _verify (test):_ uv run pytest tests/test_capture.py -q
+- [ ] **T007** Project commands: /new and /use with an inline project picker ← T004, T005
+    - _accept:_ WHEN a user issues /new with a name THEN a project SHALL be created and SHALL become that user's current project
+    - _accept:_ WHEN a user issues /new with a name that already exists ignoring case THEN the bot SHALL refuse and SHALL NOT create a duplicate
+    - _accept:_ WHEN a user issues /use THEN an inline keyboard of existing projects SHALL be shown and selecting one SHALL switch only that user's current project
+    - _verify (test):_ uv run pytest tests/test_projects.py -q
+- [ ] **T008** LLM driver Protocol, Fake driver, and tier selection ← T002
+    - _accept:_ WHEN any part of the system needs a model THEN it SHALL call the driver Protocol whose only method is complete, taking a prompt string and returning a string
+    - _accept:_ WHEN the driver is selected by environment variable THEN switching the value SHALL change the implementation with no other code change
+    - _accept:_ WHEN the Fake driver is active THEN it SHALL return a deterministic response derived from the prompt and SHALL make no network call
+    - _accept:_ WHEN a call site requests a model THEN it SHALL declare its tier as cheap or analytic and the tiers SHALL be configurable independently
+    - _accept:_ WHEN the codebase is searched THEN no module outside midden/llm SHALL import a provider SDK
+    - _verify (test):_ uv run pytest tests/test_llm_drivers.py -q
+- [ ] **T009** Prompt assembly: shared message renderer and the summary prompt builder ← T008
+    - _accept:_ WHEN messages are rendered for any prompt THEN each SHALL appear with its author nickname and date through one shared renderer
+    - _accept:_ WHEN the summary prompt is built THEN it SHALL instruct the model in English to produce all nine schema sections in fixed order in Russian
+    - _accept:_ WHEN a section has no material THEN the prompt SHALL require the section to be emitted as explicitly empty rather than omitted
+    - _accept:_ WHEN a hidden message exists in the project THEN it SHALL NOT appear in any assembled prompt
+    - _verify (test):_ uv run pytest tests/test_prompts.py -q
+- [ ] **T010** /sum over the full raw log, stored as a summary version ← T006, T007, T009
+    - _accept:_ WHEN a user issues /sum THEN a summary SHALL be produced from the current project's full raw log and delivered in the chat
+    - _accept:_ WHEN a summary is produced THEN it SHALL be stored as a new version recording its creation time, the highest message id it covered and the model identifier
+    - _accept:_ WHEN /sum is issued for a project with no messages THEN the bot SHALL say so and SHALL NOT call the model
+    - _verify (test):_ uv run pytest tests/test_sum.py -q
+- [ ] **T011** Runnable bot entrypoint with long polling and a local Dockerfile ← T010
+    - _accept:_ WHEN the entrypoint is run with a valid environment THEN the bot SHALL start long polling and register every implemented handler
+    - _accept:_ WHEN the container image is built and run with an environment file and a mounted data volume THEN it SHALL behave identically to the local run
+    - _accept:_ WHEN the bot starts THEN it SHALL NOT require a public address or a webhook
+    - _verify (manual):_ run the bot against a test bot token, send a message, confirm it lands in the log
+- [ ] **T012** Wire up CI (.github/workflows/ci.yml) ← T001
+    - _accept:_ WHEN a pull request is opened THEN CI SHALL run lint, format check, type check and tests and report a status check
+    - _accept:_ WHEN the spec gate workflow runs THEN it SHALL fail the build on any CRITICAL finding from the deterministic spec analysis
+    - _verify (manual):_ push a branch and confirm both the ci and spec-gate workflows go green
+
+## S2
+- [ ] **T013** Manual driver: write prompts to disk, persist the pending request ← T008, T003
+    - _accept:_ WHEN the Manual driver receives a prompt THEN it SHALL write the prompt to prompts/out_NNN.txt with a monotonic sequence number and deliver it to the operator
+    - _accept:_ WHEN a prompt is issued THEN a pending request row SHALL be persisted so it survives a process restart
+    - _accept:_ WHEN the operator is notified THEN the message SHALL state the sequence number needed to answer it
+    - _verify (test):_ uv run pytest tests/test_manual_driver.py -q
+- [ ] **T014** /paste command: feed a human-supplied response back into the pipeline ← T013, T010
+    - _accept:_ WHEN the operator issues /paste with a sequence number and a response THEN the response SHALL be stored exactly where an API response would have been stored and the pipeline SHALL continue from that point
+    - _accept:_ WHEN /paste names an unknown or already answered sequence number THEN the bot SHALL refuse and SHALL NOT overwrite an existing response
+    - _accept:_ WHEN a response is accepted THEN the resulting artifact SHALL be indistinguishable from one produced by a real provider driver
+    - _verify (test):_ uv run pytest tests/test_paste.py -q
+- [ ] **T015** Replay driver and the fixtures store ← T008
+    - _accept:_ WHEN the Replay driver receives a prompt matching a stored fixture THEN it SHALL return the recorded response without a network call
+    - _accept:_ WHEN the Replay driver receives a prompt with no matching fixture THEN it SHALL fail loudly rather than fabricate a response
+    - _accept:_ WHEN a fixture is recorded THEN it SHALL contain no real Telegram id, nickname, token or key
+    - _verify (test):_ uv run pytest tests/test_replay_driver.py -q
+- [ ] **T016** Synthetic corpus generator with a manifest of planted defects ← T004
+    - _accept:_ WHEN the generator runs THEN it SHALL produce roughly 300 messages spanning three months from three invented authors, including noise and abandoned threads
+    - _accept:_ WHEN the corpus is generated THEN a manifest SHALL record every planted contradiction and discarded option with the message ids that carry each side
+    - _accept:_ WHEN the generator is run twice with the same seed THEN it SHALL produce an identical corpus
+    - _accept:_ WHEN the corpus is loaded into a database THEN it SHALL be usable by every read-time command without special casing
+    - _verify (test):_ uv run pytest tests/test_corpus.py -q
+- [ ] **T017** Prompt verification harness scoring planted-defect recall ← T016, T014
+    - _accept:_ WHEN the harness runs a prompt against the synthetic corpus THEN it SHALL report how many planted contradictions and discarded options the output recovered
+    - _accept:_ WHEN two prompt revisions are scored THEN their recall SHALL be directly comparable on the same corpus
+    - _accept:_ WHEN a produced summary omits a section or reorders sections THEN the harness SHALL report a schema violation
+    - _verify (test):_ uv run pytest tests/test_prompt_harness.py -q
+
+## S3
+- [ ] **T018** ISO-week compaction: compact prompt, writer, and freezing ← T009, T004
+    - _accept:_ WHEN a complete ISO week of a project is compacted THEN one compact SHALL be written recording the period, the message id range and frozen state
+    - _accept:_ WHEN the compact prompt is built THEN it SHALL ask for decisions, forks, rejected options and open threads rather than a retelling
+    - _accept:_ WHEN a compact already exists for a project and ISO week THEN no code path SHALL update, delete or regenerate it
+    - _accept:_ WHEN the current incomplete ISO week is considered THEN it SHALL NOT be compacted
+    - _verify (test):_ uv run pytest tests/test_compaction.py -q
+- [ ] **T019** Lazy compaction trigger and two-tier summary assembly ← T018, T010
+    - _accept:_ WHEN /sum is issued and complete ISO weeks lack compacts THEN those weeks SHALL be compacted oldest first before the summary is assembled
+    - _accept:_ WHEN a summary is assembled THEN its input SHALL be every compact of the project plus only the messages written after the last compacted week
+    - _accept:_ WHEN compaction of several weeks is triggered at once THEN the bot SHALL tell the user in Russian that it is working
+    - _accept:_ WHEN a summary is stored THEN it SHALL record which compacts it was based on
+    - _verify (test):_ uv run pytest tests/test_lazy_compaction.py -q
+- [ ] **T020** /gaps: contradictions and holes reported on their own ← T019
+    - _accept:_ WHEN a user issues /gaps THEN the bot SHALL report only contradictions, unresolved questions and unstated assumptions for the current project
+    - _accept:_ WHEN a contradiction is reported THEN both sides SHALL be quoted with their dates and authors rather than paraphrased
+    - _accept:_ WHEN no contradiction is found THEN the bot SHALL say so plainly and SHALL NOT invent one
+    - _verify (test):_ uv run pytest tests/test_gaps.py -q
+- [ ] **T021** /diff: what changed between two summary versions ← T019
+    - _accept:_ WHEN a user issues /diff THEN the bot SHALL compare the two most recent summary versions of the current project section by section
+    - _accept:_ WHEN fewer than two summary versions exist THEN the bot SHALL say so and SHALL NOT call the model
+    - _accept:_ WHEN a section is unchanged THEN it SHALL be reported as unchanged rather than repeated in full
+    - _verify (test):_ uv run pytest tests/test_diff.py -q
+
+## S4
+- [ ] **T022** /export: deterministic Markdown bundle of log and summary ← T010
+    - _accept:_ WHEN a user issues /export THEN the bot SHALL deliver a Markdown log of the project and its latest summary as files
+    - _accept:_ WHEN the log is rendered THEN every message SHALL carry its author and date and hidden messages SHALL be excluded
+    - _accept:_ WHEN the same project is exported twice with no new messages THEN the rendered files SHALL be byte-identical
+    - _accept:_ WHEN the export renders THEN no model call SHALL be made
+    - _verify (test):_ uv run pytest tests/test_export.py -q
+- [ ] **T023** Log navigation commands: /log, /find, /undo ← T006
+    - _accept:_ WHEN a user issues /log with a count THEN the bot SHALL show that many most recent non-hidden messages of the current project with authors and dates
+    - _accept:_ WHEN a user issues /find with a term THEN the bot SHALL return matching non-hidden messages of the current project
+    - _accept:_ WHEN a user issues /undo THEN their own most recent message SHALL be marked hidden and the row SHALL remain in the database
+    - _accept:_ WHEN /undo is issued and the user has no message in the current project THEN the bot SHALL say so and change nothing
+    - _verify (test):_ uv run pytest tests/test_log_commands.py -q
+- [ ] **T024** Derived views: /q, /team, /pitch ← T019
+    - _accept:_ WHEN a user issues /q THEN the bot SHALL list the open questions of the current project and who raised each
+    - _accept:_ WHEN a user issues /team THEN the bot SHALL list the roles the described scope implies and which are unfilled
+    - _accept:_ WHEN a user issues /pitch THEN the bot SHALL produce a pitch-shaped condensation of the current project
+    - _accept:_ WHEN any of these commands runs THEN it SHALL reuse the two-tier assembled input rather than re-reading the whole raw log
+    - _verify (test):_ uv run pytest tests/test_derived_views.py -q
+- [ ] **T025** Project-term extraction into a per-project lexicon ← T018
+    - _accept:_ WHEN a compact is written THEN project terms SHALL be extracted from the same week and stored with their meaning and first-seen message id
+    - _accept:_ WHEN a term already exists for a project THEN it SHALL NOT be duplicated and its first-seen message id SHALL NOT move later
+    - _accept:_ WHEN term extraction runs THEN it SHALL use the cheap model tier
+    - _verify (test):_ uv run pytest tests/test_project_terms.py -q
+- [ ] **T026** Link capture: store fetched title and opening paragraph beside the message ← T006
+    - _accept:_ WHEN a captured message contains a URL THEN the page title and opening paragraph SHALL be fetched after the commit and stored beside the message text
+    - _accept:_ WHEN the fetch fails or times out THEN the failure SHALL be logged and the capture SHALL remain successful
+    - _accept:_ WHEN a prompt or export renders a message with link content THEN the fetched content SHALL be included rather than the bare URL
+    - _verify (test):_ uv run pytest tests/test_link_capture.py -q
+
+## S5
+- [ ] **T027** Provider driver for the real analytic and cheap tiers ← T017
+    - _accept:_ WHEN the provider driver is selected by environment variable THEN model calls SHALL reach the configured provider with no other code change
+    - _accept:_ WHEN a provider call fails or is rate limited THEN the failure SHALL be surfaced in Russian to the user and SHALL NOT corrupt or partially write any derivative
+    - _accept:_ WHEN the analytic and cheap tiers are configured to different models THEN each call site SHALL reach the model of its declared tier
+    - _verify (test):_ uv run pytest tests/test_provider_driver.py -q
+- [ ] **T028** Voice capture: transcription into the raw log ← T006, T027
+    - _accept:_ WHEN a whitelisted user sends a voice message THEN the audio SHALL be stored and the message row SHALL be written with source voice
+    - _accept:_ WHEN transcription completes THEN the transcript SHALL become the message text and SHALL be indistinguishable downstream from a typed message
+    - _accept:_ WHEN transcription fails THEN the message SHALL remain in the log with its audio path so it can be retried
+    - _verify (test):_ uv run pytest tests/test_voice.py -q
+- [ ] **T029** Deployment and backup of the database and export bundles ← T011, T022
+    - _accept:_ WHEN the bot is deployed to the chosen target THEN it SHALL run unattended with its environment supplied out of band and its data on persistent storage
+    - _accept:_ WHEN a backup runs THEN the database file and the current export bundles SHALL be captured and the procedure to restore them SHALL be documented
+    - _accept:_ WHEN the deployment is inspected THEN no secret SHALL be present in any tracked file
+    - _verify (manual):_ deploy, restart the host, confirm the bot resumes and the raw log is intact

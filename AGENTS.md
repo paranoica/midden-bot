@@ -80,6 +80,27 @@ On-disk handoff surface across skills: `tools/INTER-SKILL-CONTRACT.md`.
      every agent (not just Claude) sees them. -->
 
 ## Project rules
+> **Midden**: a Telegram bot for three people that swallows an unstructured stream of ideas and grinds
+> it into structured, comparable documents — named after the archaeological refuse heap, because a
+> civilisation is reconstructed from its rubbish pile, not its palaces.
 
-_(empty — run **genesis** to populate this: it writes your project's canon — stack, scope, code
-style — here, inline, plus a one-line project summary.)_
+- **Stack:** Python 3.14 + uv (committed lockfile) · aiogram 3.x, long polling only, no webhooks ·
+  SQLite (WAL, foreign keys, forward-only numbered migrations) · every model call behind one
+  `LLM driver` Protocol (`complete(prompt) -> str`) selected by env: Fake / Manual / Replay / provider.
+- **In MVP:** capture any non-command message verbatim into the current project · `/new` · `/use` ·
+  `/sum` (fixed nine-section schema) · whitelist auth · Fake and Manual drivers · synthetic test corpus.
+  **Explicitly out:** registration, roles, group chats, webhooks, a scheduler, any server database.
+  **Deferred, schema already in place:** voice capture, real provider, deployment.
+- **Code style:** no explanatory comments — naming and structure carry the meaning · strict typing,
+  no `Any`, complete annotations · early returns over nested conditionals · black + isort + ruff +
+  mypy strict, all enforced in CI · user-facing Telegram strings are Russian and live in one module;
+  identifiers, logs, errors, commits and docs are English.
+- **Commits:** single-line `action(scope): description`. No body, no co-authorship trailer of any
+  kind, ever. One commit is one logical unit; never a "fix lint" or "fix typo" commit — squash it into
+  the change that caused it.
+- **Project-specific gate notes:** the high-risk surfaces are the whitelist middleware, the capture
+  write path, database migrations, and anything touching `.env` or secrets — those always take a full
+  code-review, never a light one. The repository is **public**: a secret, a Telegram id or a real
+  nickname reaching a tracked file is a CRITICAL finding, including in tests, fixtures and the
+  synthetic corpus. Two invariants override convenience everywhere: the raw log is append-only
+  (`/undo` sets `hidden`, nothing deletes), and a frozen compact is never regenerated.
