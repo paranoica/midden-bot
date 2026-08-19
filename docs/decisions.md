@@ -130,11 +130,13 @@
 
 <!-- @anchor decision:model-tiering refs:term:model-tier,term:llm-driver -->
 ### D-012 — Model choice is split into a cheap tier and an analytic tier
-- **Context:** Transcription, Project-term extraction and link titles are mechanical and frequent;
-  Summary, Compact and Contradiction hunting are rare and decide the product's value.
-- **Decision:** Two independently configured tiers. Cheap-tier work may use the cheapest adequate
-  model; analytic work always uses the strongest configured model. The tier is a property of the call
-  site, not of the driver.
+- **Context:** Project-term extraction and similar short passes are mechanical and frequent; Summary,
+  Compact and Contradiction hunting are rare and decide the product's value.
+- **Decision:** Two independently configured tiers for text completion. Cheap-tier work may use the
+  cheapest adequate model; analytic work always uses the strongest configured model. The tier is a
+  property of the call site, not of the driver, and is expressed by asking the registry for a driver of
+  that tier — which is what keeps the driver Protocol to a single method. Tiers do not cover speech-to-
+  text (see `decision:transcription-seam`) or link fetching, which involves no model.
 - **Consequences:** At the group's volume the analytic tier costs single-digit dollars a month, so cost
   is not an input to that choice. Each call site must declare its tier explicitly.
 
@@ -258,7 +260,9 @@
   co-authorship trailer of any kind. One commit is one logical unit; no "fix lint" or "fix typo"
   commits — those are squashed into the change that caused them. A code-review gate runs before
   committing, scaled to risk: light for a trivial diff, full for anything touching the Whitelist, the
-  Raw log write path, migrations or secret handling.
+  Raw log write path, migrations or secret handling. CI enforces mechanically what it can: commit
+  message shape, and the spec-to-backlog consistency gate that fails a build on a dangling reference,
+  a duplicate anchor or a hand-edited plan.
 - **Consequences:** History stays readable as a list of units of work, and the high-risk surfaces are
   named explicitly rather than judged case by case.
 
@@ -335,8 +339,68 @@
 - **Context:** The `archived` status exists in the data model with no way to reach it and no stated
   effect, which is exactly the kind of half-specified flag that later gets interpreted three different
   ways.
-- **Decision:** `/archive` sets the current Project to `archived`. An archived Project is hidden from
-  the `/use` picker and skipped by lazy compaction; its Raw log, Compacts and Summaries remain intact
-  and readable, and naming it explicitly still works. Nothing is deleted, and archiving is reversible.
+- **Decision:** `/archive` sets the current Project to `archived` and `/unarchive <name>` sets it back:
+  the transition runs both ways and nothing is deleted. An archived Project is hidden from the `/use`
+  picker and skipped by lazy compaction, while `/use <name>` still reaches it by name so its Raw log,
+  Compacts and Summaries stay readable.
 - **Consequences:** After a year of dead ends the picker stays short without any data being lost, which
   matters because a dead end plus its reason is precisely what section 9 of a Summary is for.
+
+<!-- @anchor decision:transcription-seam refs:term:transcriber,term:llm-driver,term:model-tier,term:transcript -->
+### D-031 — Speech-to-text has its own seam, so the LLM driver stays one method
+- **Context:** The LLM driver's whole surface is `complete(prompt: str) -> str`, and audio cannot travel
+  through it. Calling transcription a cheap-tier model call, as an earlier draft did, quietly demanded
+  either a second method on the Protocol or a hidden path around it — both of which break the one seam
+  the whole no-API-key strategy rests on.
+- **Decision:** Transcription goes through its own Transcriber seam, `transcribe(audio_path) -> str`,
+  selected by its own environment variable and implemented independently of the LLM driver. Model tiers
+  apply to completion calls only. The single-seam invariant is stated precisely: every *text completion*
+  passes through the LLM driver, and every *speech-to-text* through the Transcriber.
+- **Consequences:** A local transcription model and a hosted completion provider can be mixed freely,
+  which is the likely end state. Neither seam grows a second method to accommodate the other.
+
+<!-- @anchor decision:pinned-prompt-input refs:term:input-pin,term:manual-pending,term:manual-driver,term:summary -->
+### D-032 — A prompt's input boundary is pinned when the prompt is first built
+- **Context:** The re-run rule assumes a rebuilt prompt is byte-identical, but "the Compacts plus
+  everything since" is not stable: any thought captured between the pending request and the `/paste`
+  changes the tail, changes the bytes, changes the hash. The re-run would then miss its own answer and
+  ask the human again — forever, on an actively used Project.
+- **Decision:** Whenever a prompt is built, its Input pin — Project, highest included Message id and the
+  Compact ids used — is recorded with it. A rebuild uses the pin rather than the current head, so the
+  same request always produces the same prompt. Later Messages are simply outside that request and are
+  picked up by the next one.
+- **Consequences:** Manual driver re-runs terminate. A Summary states the Message id it covers, which is
+  what `/diff` already needs. Prompt builders take an explicit boundary argument rather than reading
+  "everything".
+
+<!-- @anchor decision:fixture-recording refs:term:fixture,term:manual-driver,term:llm-driver -->
+### D-033 — Every accepted Manual answer is recorded as a Fixture
+- **Context:** The Replay driver and the prompt-scoring harness both read a Fixture store, and nothing
+  was writing one. A store with no producer strands the entire offline-testing strategy.
+- **Decision:** `/paste` writes the accepted answer to `fixtures/` keyed by the prompt hash and the model
+  identifier the operator names, in the same step that stores it. Recording is part of accepting an
+  answer, not a separate chore.
+- **Consequences:** Ordinary use of the Manual driver builds the test corpus as a side effect. Because
+  the key carries the model, two candidate providers answering the same prompt sit side by side, which
+  is exactly the comparison `decision:llm-provider` must be resolved by.
+
+<!-- @anchor decision:unsupported-message-kinds refs:term:capture,term:message,term:pending-capture -->
+### D-034 — Only text and voice are captured; anything else is refused out loud
+- **Context:** "Any non-command message" also covers photos, documents, stickers and forwards. None has
+  a text body, so capturing them naively writes empty rows into the one table that may never be
+  rewritten.
+- **Decision:** Text and voice are captured. Any other message kind is refused with a short Russian
+  explanation naming what Midden accepts, and nothing is written. A caption on a photo is not silently
+  harvested — the user is told to send it as text.
+- **Consequences:** The Raw log never contains a row that renders as nothing. The refusal is explicit, so
+  a thought is never lost silently, which is the failure mode that matters here.
+
+<!-- @anchor decision:long-output-as-file refs:term:summary,term:summary-schema,term:export-bundle -->
+### D-035 — Output too long for a chat message is delivered as a Markdown file
+- **Context:** A nine-section Summary over months of material will exceed Telegram's per-message limit.
+  Truncating it silently would hide exactly the later sections — Contradictions and Discarded options —
+  that the product exists for.
+- **Decision:** Any command output that does not fit one Telegram message is sent as a `.md` document
+  with a one-line message saying what it is. Sections are never truncated and never split mid-section.
+- **Consequences:** Every read command shares one delivery helper. The document is the same Markdown the
+  Export bundle uses, so what a user reads in chat and what lands in git are the same text.

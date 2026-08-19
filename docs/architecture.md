@@ -12,7 +12,7 @@
 - **`midden/bot/`** — aiogram wiring: the whitelist middleware, the Capture handler, one module per
   command group, and `texts.py` holding every Russian user-facing string.
 - **`midden/llm/`** — the LLM driver Protocol and its implementations (Fake, Manual, Replay, provider),
-  plus tier selection. No other package imports a provider SDK.
+  the Transcriber seam, and tier selection. No other package imports a provider SDK.
 - **`midden/prompts/`** — prompt assembly: the shared Message renderer (`[nickname] date: text`) and
   one builder per prompt kind (Summary, Compact, Gaps). Templates are data, assembly is code.
 - **`midden/pipeline/`** — the read-time logic: lazy compaction, Summary assembly, diffing, Project-term
@@ -45,7 +45,8 @@
 > Entities are defined in `glossary.md` (`term:*`). Here: relations, cardinality, state transitions.
 
 - **Project** (`term:project`): `id`, `name` unique case-insensitively, `created_at`, `status`.
-  Transitions: `active → archived`, one-way. Parent of every other entity.
+  Transitions: `active ↔ archived`, both ways — `/archive` and `/unarchive <name>`. Parent of every
+  other entity.
 - **Message** (`term:message`): belongs to one Project. `hidden` is the only mutable column;
   transition `visible → hidden` via `/undo`, reversible only by an explicit operator action.
   `raw_audio_path` is non-null only when `source = 'voice'`.
@@ -59,16 +60,19 @@
   at the Message it was first seen in.
 - **Current project pointer**: one row per Telegram user id, referencing a Project.
 - **Manual request** (`term:manual-pending`): one row per Manual driver prompt — sequence number,
-  Project, prompt kind, tier, prompt text, the SHA-256 of that prompt, status `pending → answered`, and
-  the response once pasted. The prompt hash is what a re-run looks up, so the same prompt is answered
-  from storage instead of asking again.
+  Project, requester's Telegram id, prompt kind, tier, prompt text, the SHA-256 of that prompt, the
+  Input pin it was built from, status `pending → answered`, the response once pasted and the model that
+  produced it. The prompt hash is what a re-run looks up, so the same prompt is answered from storage
+  instead of asking again; the requester id is where the finished result is delivered, which need not be
+  the Operator who answered it.
 - **Transcript** (`term:transcript`): at most one per voice Message, keyed by `message_id`, carrying the
   text, the model that produced it and when. Regenerating one replaces that row and touches no Message.
 - **Link preview** (`term:link-preview`): at most one per (Message, URL), carrying title, excerpt,
   fetch time and an error field, so a failed fetch is a recorded state rather than a missing row.
-- **Pending capture** (`term:pending-capture`): rows keyed by Telegram user id, each holding the text
-  and original timestamp of a Message that arrived before a Project was chosen; deleted once filed into
-  the Raw log.
+- **Pending capture** (`term:pending-capture`): rows keyed by Telegram user id, each holding the text,
+  source and audio path of a Message that arrived before a Project was chosen, with its original
+  timestamp; deleted once filed into the Raw log. Voice is held exactly as text is, so nothing is lost
+  by speaking before choosing a Project.
 
 ## Invariants
 
@@ -86,9 +90,14 @@
   deletes or regenerates it; a Summary run only ever reads existing Compacts and appends missing ones.
 
 <!-- @anchor arch:single-llm-seam -->
-- **One LLM seam** — every model call in the system goes through the LLM driver Protocol. No module
-  outside `midden/llm/` imports a provider SDK or performs a model HTTP request, so swapping the driver
-  changes behaviour everywhere at once.
+- **One seam per modality** — every text completion goes through the LLM driver Protocol and every
+  speech-to-text through the Transcriber. No module outside `midden/llm/` imports a provider SDK or
+  performs a model HTTP request, so swapping either seam changes behaviour everywhere at once.
+
+<!-- @anchor arch:prompts-are-pinned -->
+- **Every prompt records the input it was built from** — a prompt is never assembled from "everything up
+  to now" without recording the boundary. The Input pin travels with the request, so rebuilding a prompt
+  later reproduces it byte for byte regardless of what has been captured since.
 
 <!-- @anchor arch:no-secrets-in-repo -->
 - **No secret or identity in the repository** — tokens, API keys, Telegram user ids and real nicknames

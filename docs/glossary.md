@@ -108,9 +108,11 @@ substitutes it wherever the Message would otherwise render as bare audio.
 
 <!-- @anchor term:pending-capture -->
 **Pending capture** — a Message that arrived from a user with no Current project set, held verbatim
-with its original timestamp until that user picks a Project, at which point it is written into the
-Raw log with the timestamp it arrived with. It exists because Capture is the one path whose failure
-loses data outright, so "no project selected" must never mean "the thought is gone".
+with its original timestamp, source and audio path until that user picks a Project, at which point it
+is written into the Raw log exactly as it arrived. It holds voice as faithfully as text, since a
+spoken thought is the one most likely to arrive before anyone has set up a Project. It exists because
+Capture is the one path whose failure loses data outright, so "no project selected" must never mean
+"the thought is gone".
 
 <!-- @anchor term:link-preview -->
 **Link preview** — the title and opening paragraph fetched for a URL found in a Message, stored as a
@@ -149,18 +151,43 @@ suspended and resumed — it is simply re-run after `/paste`, and the driver ret
 at the point the prompt is rebuilt.
 
 <!-- @anchor term:fixture -->
-**Fixture** — a recorded `prompt → response` pair stored under `fixtures/` and keyed by the SHA-256
-of the exact prompt text, replayed by the Replay driver so tests are deterministic, free and offline,
+**Fixture** — a recorded `prompt → response` pair stored under `fixtures/` and keyed by the SHA-256 of
+the exact prompt text together with the model identifier that answered it, replayed by the Replay
+driver so tests are deterministic, free and offline,
 and so a prompt edit shows exactly what it changed in the output. The key is exact rather than fuzzy:
 a near-miss must fail loudly, since silently replaying the response to a different prompt is the one
 failure that would make every test meaningless. Exactness is affordable because the Synthetic corpus
 is seed-deterministic, so the same corpus and the same prompt builder produce byte-identical prompts.
+The model belongs in the key because comparing two candidate providers means holding one prompt and two
+answers; a prompt-only key would make them collide.
 
 <!-- @anchor term:model-tier -->
-**Model tier** — the split of model calls into two classes: `cheap` for mechanical work
-(transcription, Project-term extraction, link titles) and `analytic` for work where quality decides
-the product's value (Summary, Compact, Contradiction hunting). Analytic calls number five to fifteen a
-month, so saving money there buys nothing and costs the one capability weaker models lack.
+**Model tier** — the split of text completion calls into two classes: `cheap` for mechanical work
+(Project-term extraction and similar short, low-judgement passes) and `analytic` for work where
+quality decides the product's value (Summary, Compact, Contradiction hunting). Analytic calls number
+five to fifteen a month, so saving money there buys nothing and costs the one capability weaker models
+lack. Tiers describe completion calls only: speech-to-text goes through the Transcriber, and fetching
+a link's title is plain HTTP with no model involved.
+
+<!-- @anchor term:transcriber -->
+**Transcriber** — the seam for speech-to-text, separate from the LLM driver because audio cannot travel
+through an interface whose input is a prompt string. Its surface is `transcribe(audio_path) -> str`,
+it is selected by its own environment variable, and it is the only place audio reaches a model. Keeping
+it separate is what lets the LLM driver stay exactly one method.
+
+<!-- @anchor term:operator -->
+**Operator** — the one whitelisted user who receives Manual driver prompts and answers them with
+`/paste`, named by environment variable and defaulting to the first Author in the roster. The Operator
+is a workflow role for the pre-API-key period, not a permission level: every whitelisted user has
+identical rights, and the result of a re-run is always delivered to the user who asked for it, never
+to the Operator.
+
+<!-- @anchor term:input-pin -->
+**Input pin** — the exact input boundary recorded when a prompt is first built: the Project, the
+highest Message id included, and the Compact ids used. Any later rebuild of that prompt uses the pin
+instead of "everything up to now", so a prompt is byte-identical when rebuilt even if the Project has
+grown in the meantime. Without it a Manual driver re-run after `/paste` would assemble a different
+prompt, miss its own stored answer, and ask the human again forever.
 
 <!-- @anchor term:link-capture -->
 **Link capture** — the enrichment applied when a captured Message contains a URL: the page title and

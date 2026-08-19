@@ -69,6 +69,7 @@
       "spec_refs": {
         "decision:link-enrichment": "711f38edc08391d5",
         "decision:pending-capture": "8636f0f3b30d3df0",
+        "decision:pinned-prompt-input": "9bc71b1a883439be",
         "decision:raw-log-immutable": "469da03af0235183",
         "decision:sqlite-single-file": "dffe091e73a72d3e",
         "decision:transcript-as-derivative": "e8dc6daa9f55c24f",
@@ -77,12 +78,16 @@
         "term:current-project": "dbd3a53448316f4f",
         "term:derivative": "a1bc5eca2387a4e8",
         "term:hidden": "6396e01ed3ced119",
+        "term:input-pin": "b0466f41c0306927",
         "term:link-capture": "5a62256c3802b08d",
         "term:link-preview": "7b3c45edd25ea23d",
+        "term:manual-driver": "4e188a30bee5f10a",
+        "term:manual-pending": "14fbcc4ebe0d92dc",
         "term:message": "04ffb13fdb58cb09",
-        "term:pending-capture": "eb8f87cb5a89eca2",
+        "term:pending-capture": "3813a44589ba8b21",
         "term:project": "e543dbc2802de42e",
         "term:raw-log": "76865f7ebe9c6a22",
+        "term:summary": "9b5cfeab77af5164",
         "term:transcript": "a85098084a34eb15"
       },
       "acceptance": [
@@ -92,7 +97,9 @@
         "WHEN the messages table is created THEN it SHALL carry source and raw_audio_path columns even though voice capture is not yet implemented",
         "WHEN a project name is inserted that differs from an existing one only by case THEN the insert SHALL be rejected",
         "WHEN any code attempts to delete a message row or update its text, author, timestamp, project or source THEN the database itself SHALL abort the statement",
-        "WHEN any code attempts to update or delete a compact whose frozen flag is set THEN the database itself SHALL abort the statement"
+        "WHEN any code attempts to update or delete a compact whose frozen flag is set THEN the database itself SHALL abort the statement",
+        "WHEN a pending capture is stored THEN it SHALL carry its source and audio path so a voice message sent before any project exists is held as faithfully as a text one",
+        "WHEN a manual request is stored THEN it SHALL carry the requester's telegram id, the input pin it was built from and the model that answered it"
       ],
       "verify": {
         "kind": "test",
@@ -182,19 +189,21 @@
         "decision:frictionless-capture": "3706c6ef5075f975",
         "decision:language-split": "608821f7e6dbae63",
         "decision:pending-capture": "8636f0f3b30d3df0",
+        "decision:unsupported-message-kinds": "0cf229126944bafc",
         "term:capture": "684b3877e8815451",
         "term:current-project": "dbd3a53448316f4f",
         "term:llm-driver": "5f882bb206344096",
         "term:message": "04ffb13fdb58cb09",
         "term:midden": "2edddf2f7daeb40b",
-        "term:pending-capture": "eb8f87cb5a89eca2",
+        "term:pending-capture": "3813a44589ba8b21",
         "term:raw-log": "76865f7ebe9c6a22"
       },
       "acceptance": [
         "WHEN a whitelisted user sends a message that is not a command THEN it SHALL be stored in that user's current project exactly as received, with its author and timestamp",
         "WHEN a message is captured THEN no model call and no network fetch SHALL occur before the database commit",
         "WHEN a user with no current project set sends a message THEN the text SHALL be stored as a pending capture with its original timestamp and the user SHALL be asked in Russian to pick or create a project, and no project SHALL be guessed",
-        "WHEN the configured LLM driver is unreachable THEN capture SHALL still succeed"
+        "WHEN the configured LLM driver is unreachable THEN capture SHALL still succeed",
+        "WHEN a message is neither text nor voice THEN the bot SHALL refuse it with a short Russian explanation of what Midden accepts and SHALL write nothing"
       ],
       "verify": {
         "kind": "test",
@@ -222,11 +231,11 @@
         "decision:language-split": "608821f7e6dbae63",
         "decision:pending-capture": "8636f0f3b30d3df0",
         "decision:per-user-current-project": "fcfd825742c08446",
-        "decision:project-archival": "32cc7becfe0d3a60",
+        "decision:project-archival": "c78d77ef7262dc68",
         "term:capture": "684b3877e8815451",
         "term:current-project": "dbd3a53448316f4f",
         "term:midden": "2edddf2f7daeb40b",
-        "term:pending-capture": "eb8f87cb5a89eca2",
+        "term:pending-capture": "3813a44589ba8b21",
         "term:project": "e543dbc2802de42e"
       },
       "acceptance": [
@@ -234,7 +243,9 @@
         "WHEN a user issues /new with a name that already exists ignoring case THEN the bot SHALL refuse and SHALL NOT create a duplicate",
         "WHEN a user issues /use THEN an inline keyboard of existing projects SHALL be shown and selecting one SHALL switch only that user's current project",
         "WHEN a user selects or creates a project and has pending captures THEN those SHALL be written into that project's raw log in arrival order with their original timestamps and the user SHALL be told how many were filed",
-        "WHEN a user issues /archive THEN the current project SHALL become archived, SHALL disappear from the /use picker and SHALL keep every message, compact and summary intact"
+        "WHEN a user issues /archive THEN the current project SHALL become archived, SHALL disappear from the /use picker and SHALL keep every message, compact and summary intact",
+        "WHEN a user issues /use with a project name THEN that project SHALL be selected even if it is archived",
+        "WHEN a user issues /unarchive with a project name THEN that project SHALL return to active and reappear in the picker"
       ],
       "verify": {
         "kind": "test",
@@ -251,18 +262,18 @@
       "id": "T008",
       "title": "LLM driver Protocol, Fake driver, and tier selection",
       "sprint": "S1",
-      "status": "todo",
+      "status": "done",
       "dependencies": [
         "T002"
       ],
       "spec_refs": {
         "decision:llm-driver-seam": "f6f9fe19e60b670f",
-        "decision:model-tiering": "68124323e9f3593f",
+        "decision:model-tiering": "f641405d3c3bfb0e",
         "term:fake-driver": "0e2bcb5c20d015f9",
-        "term:fixture": "531821e7b61ca6ee",
+        "term:fixture": "6313361ce8c08c87",
         "term:llm-driver": "5f882bb206344096",
         "term:manual-driver": "4e188a30bee5f10a",
-        "term:model-tier": "a48558daa737fdfa"
+        "term:model-tier": "5933b750e9683c2b"
       },
       "acceptance": [
         "WHEN any part of the system needs a model THEN it SHALL call the driver Protocol whose only method is complete, taking a prompt string and returning a string",
@@ -297,17 +308,26 @@
         "decision:contradiction-first": "ee7b458f5ddc7efa",
         "decision:fixed-summary-schema": "575ae0c1ada2d08b",
         "decision:language-split": "608821f7e6dbae63",
-        "decision:model-tiering": "68124323e9f3593f",
+        "decision:long-output-as-file": "e4f8204c9da1e96f",
+        "decision:model-tiering": "f641405d3c3bfb0e",
+        "decision:pinned-prompt-input": "9bc71b1a883439be",
+        "decision:project-terms-feed-prompts": "90c369ff53a6ffbd",
         "decision:transcript-as-derivative": "e8dc6daa9f55c24f",
         "term:author": "3d86b63da20dc3a3",
         "term:capture": "684b3877e8815451",
+        "term:compact": "7e3549da1b15fcec",
         "term:contradiction": "331220da426b0c40",
         "term:derivative": "a1bc5eca2387a4e8",
         "term:discarded-option": "d6da148f270f17c4",
+        "term:export-bundle": "1a8a899c17b8320d",
+        "term:input-pin": "b0466f41c0306927",
         "term:llm-driver": "5f882bb206344096",
+        "term:manual-driver": "4e188a30bee5f10a",
+        "term:manual-pending": "14fbcc4ebe0d92dc",
         "term:message": "04ffb13fdb58cb09",
         "term:midden": "2edddf2f7daeb40b",
-        "term:model-tier": "a48558daa737fdfa",
+        "term:model-tier": "5933b750e9683c2b",
+        "term:project-term": "9f384d8d379b3a15",
         "term:summary": "9b5cfeab77af5164",
         "term:summary-schema": "49beff8ae0b0b836",
         "term:transcript": "a85098084a34eb15"
@@ -320,7 +340,9 @@
         "WHEN the summary prompt is built THEN section 8 SHALL require both sides of every contradiction to be quoted with their dates and authors rather than paraphrased, and section 9 SHALL require each discarded option to carry the reason it was rejected",
         "WHEN a summary is requested THEN the call SHALL declare the analytic tier",
         "WHEN a voice message has a transcript THEN the shared renderer SHALL render the transcript in its place, and a message with neither text nor transcript SHALL render as an explicit not-transcribed marker",
-        "WHEN the same database state is rendered twice THEN the assembled prompt SHALL be byte-identical and SHALL contain no wall-clock value"
+        "WHEN the same database state is rendered twice THEN the assembled prompt SHALL be byte-identical and SHALL contain no wall-clock value",
+        "WHEN any analytic prompt is assembled THEN one shared preamble builder SHALL prefix it with the project's known terms and their meanings, so every prompt kind inherits the lexicon from one place",
+        "WHEN a prompt is built THEN its input pin SHALL be returned alongside it so the same prompt can be rebuilt byte-identically later"
       ],
       "verify": {
         "kind": "test",
@@ -330,7 +352,9 @@
         "midden/prompts/__init__.py",
         "midden/prompts/render.py",
         "midden/prompts/summary.py",
-        "tests/test_prompts.py"
+        "tests/test_prompts.py",
+        "midden/prompts/preamble.py",
+        "midden/prompts/pin.py"
       ],
       "effort": "M"
     },
@@ -346,8 +370,10 @@
       ],
       "spec_refs": {
         "decision:fixed-summary-schema": "575ae0c1ada2d08b",
+        "decision:long-output-as-file": "e4f8204c9da1e96f",
         "decision:two-tier-summarization": "631c6f59318285f0",
         "term:compact": "7e3549da1b15fcec",
+        "term:export-bundle": "1a8a899c17b8320d",
         "term:iso-week": "b7f1c7725d5ae073",
         "term:raw-log": "76865f7ebe9c6a22",
         "term:summary": "9b5cfeab77af5164",
@@ -356,7 +382,8 @@
       "acceptance": [
         "WHEN a user issues /sum before compaction exists THEN a summary SHALL be produced from the current project's full raw log and delivered in the chat, this whole-log input being interim and superseded by T019",
         "WHEN a summary is produced THEN it SHALL be stored as a new version recording its creation time, the highest message id it covered and the model identifier",
-        "WHEN /sum is issued for a project with no messages THEN the bot SHALL say so and SHALL NOT call the model"
+        "WHEN /sum is issued for a project with no messages THEN the bot SHALL say so and SHALL NOT call the model",
+        "WHEN a summary does not fit one Telegram message THEN it SHALL be delivered as a Markdown document with no section truncated or split"
       ],
       "verify": {
         "kind": "test",
@@ -368,7 +395,8 @@
         "midden/db/repositories.py",
         "tests/test_sum.py",
         "midden/bot/texts.py",
-        "midden/bot/app.py"
+        "midden/bot/app.py",
+        "midden/bot/delivery.py"
       ],
       "effort": "M"
     },
@@ -413,7 +441,7 @@
         "T001"
       ],
       "spec_refs": {
-        "decision:commit-and-review-discipline": "0ab0d7a1f84be5a0",
+        "decision:commit-and-review-discipline": "5922cde3717bdc96",
         "decision:python-toolchain": "e04417d74140e6e3"
       },
       "acceptance": [
@@ -445,17 +473,21 @@
         "decision:llm-driver-seam": "f6f9fe19e60b670f",
         "decision:manual-driver-workflow": "63bde15e53227743",
         "decision:manual-pending-replay": "a82e46f8720c8b29",
+        "decision:pinned-prompt-input": "9bc71b1a883439be",
         "term:fake-driver": "0e2bcb5c20d015f9",
-        "term:fixture": "531821e7b61ca6ee",
+        "term:fixture": "6313361ce8c08c87",
+        "term:input-pin": "b0466f41c0306927",
         "term:llm-driver": "5f882bb206344096",
         "term:manual-driver": "4e188a30bee5f10a",
-        "term:manual-pending": "14fbcc4ebe0d92dc"
+        "term:manual-pending": "14fbcc4ebe0d92dc",
+        "term:summary": "9b5cfeab77af5164"
       },
       "acceptance": [
         "WHEN the Manual driver is handed a prompt whose hash already has a stored answer THEN it SHALL return that answer without writing a new request",
         "WHEN the Manual driver is handed a prompt with no stored answer THEN it SHALL write the prompt to prompts/out_NNN.txt with a monotonic sequence number, persist a pending request carrying the prompt hash, deliver it to the operator with that sequence number, and raise manual pending",
         "WHEN manual pending is raised THEN the triggering command SHALL report the sequence number in Russian and stop, and nothing SHALL be held in memory awaiting the answer",
-        "WHEN the process restarts THEN a pending request SHALL still be answerable"
+        "WHEN the process restarts THEN a pending request SHALL still be answerable",
+        "WHEN a pending request is written THEN it SHALL record the requester's telegram id and the input pin, so the re-run rebuilds the identical prompt and the result reaches whoever asked for it"
       ],
       "verify": {
         "kind": "test",
@@ -479,18 +511,25 @@
         "T010"
       ],
       "spec_refs": {
+        "decision:fixture-recording": "a9325c0ba4d7e5fd",
         "decision:manual-driver-workflow": "63bde15e53227743",
         "decision:manual-pending-replay": "a82e46f8720c8b29",
-        "term:fixture": "531821e7b61ca6ee",
+        "decision:pinned-prompt-input": "9bc71b1a883439be",
+        "term:fixture": "6313361ce8c08c87",
+        "term:input-pin": "b0466f41c0306927",
         "term:llm-driver": "5f882bb206344096",
         "term:manual-driver": "4e188a30bee5f10a",
-        "term:manual-pending": "14fbcc4ebe0d92dc"
+        "term:manual-pending": "14fbcc4ebe0d92dc",
+        "term:summary": "9b5cfeab77af5164"
       },
       "acceptance": [
         "WHEN the operator issues /paste with a sequence number and a response THEN the response SHALL be stored against that request's prompt hash and the command that raised it SHALL be re-run",
         "WHEN the command is re-run THEN it SHALL rebuild the identical prompt, receive the stored answer and complete, producing an artifact indistinguishable from one produced by a real provider driver",
         "WHEN /paste names an unknown or already answered sequence number THEN the bot SHALL refuse and SHALL NOT overwrite an existing response",
-        "WHEN an operation needs several model calls THEN each /paste SHALL advance it by exactly one call and the next pending prompt SHALL be reported"
+        "WHEN an operation needs several model calls THEN each /paste SHALL advance it by exactly one call and the next pending prompt SHALL be reported",
+        "WHEN an answer is accepted THEN it SHALL be written to the fixtures store keyed by the prompt hash and the model identifier, in the same step",
+        "WHEN the re-run completes THEN the result SHALL be delivered to the user who originally asked, not to the operator who answered",
+        "WHEN messages are captured between the pending request and the paste THEN the rebuilt prompt SHALL be byte-identical because it is rebuilt from the stored input pin"
       ],
       "verify": {
         "kind": "test",
@@ -501,7 +540,8 @@
         "midden/llm/manual.py",
         "tests/test_paste.py",
         "midden/bot/texts.py",
-        "midden/bot/app.py"
+        "midden/bot/app.py",
+        "midden/llm/fixtures.py"
       ],
       "effort": "M"
     },
@@ -514,12 +554,13 @@
         "T008"
       ],
       "spec_refs": {
+        "decision:fixture-recording": "a9325c0ba4d7e5fd",
         "decision:llm-driver-seam": "f6f9fe19e60b670f",
         "decision:synthetic-corpus-testing": "f4067bba05e85d7c",
         "term:compact": "7e3549da1b15fcec",
         "term:contradiction": "331220da426b0c40",
         "term:fake-driver": "0e2bcb5c20d015f9",
-        "term:fixture": "531821e7b61ca6ee",
+        "term:fixture": "6313361ce8c08c87",
         "term:llm-driver": "5f882bb206344096",
         "term:manual-driver": "4e188a30bee5f10a",
         "term:synthetic-corpus": "ee68be2091d56681"
@@ -528,7 +569,8 @@
         "WHEN the Replay driver receives a prompt whose exact SHA-256 matches a stored fixture THEN it SHALL return the recorded response without a network call",
         "WHEN the Replay driver receives a prompt with no matching fixture THEN it SHALL fail loudly rather than fabricate a response",
         "WHEN a fixture is recorded THEN it SHALL contain no real Telegram id, nickname, token or key",
-        "WHEN a prompt differs from a fixture by any byte THEN it SHALL be treated as a miss and SHALL NOT replay a near-matching response"
+        "WHEN a prompt differs from a fixture by any byte THEN it SHALL be treated as a miss and SHALL NOT replay a near-matching response",
+        "WHEN a fixture is stored THEN its key SHALL combine the prompt hash and the model identifier, so two providers answering one prompt do not collide"
       ],
       "verify": {
         "kind": "test",
@@ -555,7 +597,7 @@
         "term:author": "3d86b63da20dc3a3",
         "term:compact": "7e3549da1b15fcec",
         "term:contradiction": "331220da426b0c40",
-        "term:fixture": "531821e7b61ca6ee",
+        "term:fixture": "6313361ce8c08c87",
         "term:synthetic-corpus": "ee68be2091d56681",
         "term:whitelist": "40590dc62870d99a"
       },
@@ -588,12 +630,16 @@
       ],
       "spec_refs": {
         "decision:contradiction-first": "ee7b458f5ddc7efa",
+        "decision:fixture-recording": "a9325c0ba4d7e5fd",
+        "decision:llm-provider": "8817c58a037e78fd",
         "decision:synthetic-corpus-testing": "f4067bba05e85d7c",
         "term:compact": "7e3549da1b15fcec",
         "term:contradiction": "331220da426b0c40",
         "term:discarded-option": "d6da148f270f17c4",
-        "term:fixture": "531821e7b61ca6ee",
-        "term:model-tier": "a48558daa737fdfa",
+        "term:fixture": "6313361ce8c08c87",
+        "term:llm-driver": "5f882bb206344096",
+        "term:manual-driver": "4e188a30bee5f10a",
+        "term:model-tier": "5933b750e9683c2b",
         "term:summary-schema": "49beff8ae0b0b836",
         "term:synthetic-corpus": "ee68be2091d56681"
       },
@@ -601,7 +647,8 @@
         "WHEN the harness runs a prompt against the synthetic corpus THEN it SHALL report how many planted contradictions and discarded options the output recovered",
         "WHEN two prompt revisions are scored THEN their recall SHALL be directly comparable on the same corpus",
         "WHEN a produced summary omits a section or reorders sections THEN the harness SHALL report a schema violation",
-        "WHEN the harness scores a prompt revision THEN it SHALL run against recorded fixtures so the run is offline and deterministic, and a prompt with no fixture SHALL be reported as unscored rather than skipped silently"
+        "WHEN the harness scores a prompt revision THEN it SHALL run against recorded fixtures so the run is offline and deterministic, and a prompt with no fixture SHALL be reported as unscored rather than skipped silently",
+        "WHEN two candidate providers have answered the same corpus prompts THEN the harness SHALL score them side by side on planted-contradiction recall, which is the procedure that resolves the provider decision"
       ],
       "verify": {
         "kind": "test",
@@ -625,16 +672,20 @@
       "spec_refs": {
         "decision:contradiction-first": "ee7b458f5ddc7efa",
         "decision:frozen-compacts": "00203010ec6c5af0",
-        "decision:model-tiering": "68124323e9f3593f",
+        "decision:model-tiering": "f641405d3c3bfb0e",
+        "decision:pinned-prompt-input": "9bc71b1a883439be",
         "decision:project-terms-feed-prompts": "90c369ff53a6ffbd",
         "decision:two-tier-summarization": "631c6f59318285f0",
         "term:compact": "7e3549da1b15fcec",
         "term:contradiction": "331220da426b0c40",
         "term:derivative": "a1bc5eca2387a4e8",
         "term:discarded-option": "d6da148f270f17c4",
+        "term:input-pin": "b0466f41c0306927",
         "term:iso-week": "b7f1c7725d5ae073",
         "term:llm-driver": "5f882bb206344096",
-        "term:model-tier": "a48558daa737fdfa",
+        "term:manual-driver": "4e188a30bee5f10a",
+        "term:manual-pending": "14fbcc4ebe0d92dc",
+        "term:model-tier": "5933b750e9683c2b",
         "term:project-term": "9f384d8d379b3a15",
         "term:raw-log": "76865f7ebe9c6a22",
         "term:summary": "9b5cfeab77af5164",
@@ -645,8 +696,7 @@
         "WHEN the compact prompt is built THEN it SHALL ask for decisions, forks, rejected options and open threads rather than a retelling",
         "WHEN a compact already exists for a project and ISO week THEN no code path SHALL update, delete or regenerate it",
         "WHEN the current incomplete ISO week is considered THEN it SHALL NOT be compacted",
-        "WHEN a compact is requested THEN the call SHALL declare the analytic tier",
-        "WHEN any analytic prompt is built THEN it SHALL be prefixed with the project's known terms and their meanings"
+        "WHEN a compact is requested THEN the call SHALL declare the analytic tier"
       ],
       "verify": {
         "kind": "test",
@@ -671,18 +721,24 @@
       "spec_refs": {
         "decision:language-split": "608821f7e6dbae63",
         "decision:lazy-compaction": "76fd6cad54ae08f0",
+        "decision:long-output-as-file": "e4f8204c9da1e96f",
+        "decision:project-archival": "c78d77ef7262dc68",
         "decision:two-tier-summarization": "631c6f59318285f0",
         "term:compact": "7e3549da1b15fcec",
+        "term:export-bundle": "1a8a899c17b8320d",
         "term:iso-week": "b7f1c7725d5ae073",
         "term:midden": "2edddf2f7daeb40b",
+        "term:project": "e543dbc2802de42e",
         "term:raw-log": "76865f7ebe9c6a22",
-        "term:summary": "9b5cfeab77af5164"
+        "term:summary": "9b5cfeab77af5164",
+        "term:summary-schema": "49beff8ae0b0b836"
       },
       "acceptance": [
         "WHEN /sum is issued and complete ISO weeks lack compacts THEN those weeks SHALL be compacted oldest first before the summary is assembled",
         "WHEN a summary is assembled THEN its input SHALL be every compact of the project plus only the messages written after the last compacted week",
         "WHEN compaction of several weeks is triggered at once THEN the bot SHALL tell the user in Russian that it is working",
-        "WHEN a summary is stored THEN it SHALL record which compacts it was based on"
+        "WHEN a summary is stored THEN it SHALL record which compacts it was based on",
+        "WHEN lazy compaction runs THEN archived projects SHALL be skipped"
       ],
       "verify": {
         "kind": "test",
@@ -705,15 +761,23 @@
       ],
       "spec_refs": {
         "decision:contradiction-first": "ee7b458f5ddc7efa",
+        "decision:long-output-as-file": "e4f8204c9da1e96f",
+        "decision:two-tier-summarization": "631c6f59318285f0",
+        "term:compact": "7e3549da1b15fcec",
         "term:contradiction": "331220da426b0c40",
         "term:discarded-option": "d6da148f270f17c4",
-        "term:model-tier": "a48558daa737fdfa",
+        "term:export-bundle": "1a8a899c17b8320d",
+        "term:iso-week": "b7f1c7725d5ae073",
+        "term:model-tier": "5933b750e9683c2b",
+        "term:raw-log": "76865f7ebe9c6a22",
+        "term:summary": "9b5cfeab77af5164",
         "term:summary-schema": "49beff8ae0b0b836"
       },
       "acceptance": [
         "WHEN a user issues /gaps THEN the bot SHALL report only contradictions, unresolved questions and unstated assumptions for the current project",
         "WHEN a contradiction is reported THEN both sides SHALL be quoted with their dates and authors rather than paraphrased",
-        "WHEN no contradiction is found THEN the bot SHALL say so plainly and SHALL NOT invent one"
+        "WHEN no contradiction is found THEN the bot SHALL say so plainly and SHALL NOT invent one",
+        "WHEN /gaps runs THEN it SHALL reuse the two-tier assembled input rather than re-reading the whole raw log"
       ],
       "verify": {
         "kind": "test",
@@ -736,6 +800,8 @@
       ],
       "spec_refs": {
         "decision:fixed-summary-schema": "575ae0c1ada2d08b",
+        "decision:long-output-as-file": "e4f8204c9da1e96f",
+        "term:export-bundle": "1a8a899c17b8320d",
         "term:summary": "9b5cfeab77af5164",
         "term:summary-schema": "49beff8ae0b0b836"
       },
@@ -849,11 +915,13 @@
       "spec_refs": {
         "decision:contradiction-first": "ee7b458f5ddc7efa",
         "decision:fixed-summary-schema": "575ae0c1ada2d08b",
+        "decision:long-output-as-file": "e4f8204c9da1e96f",
         "decision:project-terms-feed-prompts": "90c369ff53a6ffbd",
         "term:compact": "7e3549da1b15fcec",
         "term:contradiction": "331220da426b0c40",
         "term:discarded-option": "d6da148f270f17c4",
-        "term:model-tier": "a48558daa737fdfa",
+        "term:export-bundle": "1a8a899c17b8320d",
+        "term:model-tier": "5933b750e9683c2b",
         "term:project-term": "9f384d8d379b3a15",
         "term:summary": "9b5cfeab77af5164",
         "term:summary-schema": "49beff8ae0b0b836"
@@ -861,7 +929,7 @@
       "acceptance": [
         "WHEN a user issues /q THEN the bot SHALL list the open questions of the current project and who raised each",
         "WHEN a user issues /team THEN the bot SHALL list the roles the described scope implies and which are unfilled",
-        "WHEN a user issues /pitch THEN the bot SHALL produce a fixed pitch artifact containing the problem, the solution, who it is for, what is already decided and what is still open, drawn from schema sections 1, 2, 3, 5 and 7, and SHALL state a section as empty rather than inventing material for it",
+        "WHEN a user issues /pitch THEN the bot SHALL produce a fixed pitch artifact drawn from schema sections 1, 2, 3, 5 and 7 — the gist, the problem and whose it is, the solution, money, and what is still open — and SHALL state a section as empty rather than inventing material for it",
         "WHEN any of these commands runs THEN it SHALL reuse the two-tier assembled input rather than re-reading the whole raw log"
       ],
       "verify": {
@@ -886,22 +954,24 @@
         "T018"
       ],
       "spec_refs": {
-        "decision:model-tiering": "68124323e9f3593f",
+        "decision:manual-pending-replay": "a82e46f8720c8b29",
+        "decision:model-tiering": "f641405d3c3bfb0e",
         "decision:project-terms-feed-prompts": "90c369ff53a6ffbd",
         "decision:two-tier-summarization": "631c6f59318285f0",
         "term:compact": "7e3549da1b15fcec",
         "term:iso-week": "b7f1c7725d5ae073",
         "term:llm-driver": "5f882bb206344096",
-        "term:model-tier": "a48558daa737fdfa",
+        "term:manual-driver": "4e188a30bee5f10a",
+        "term:manual-pending": "14fbcc4ebe0d92dc",
+        "term:model-tier": "5933b750e9683c2b",
         "term:project-term": "9f384d8d379b3a15",
         "term:raw-log": "76865f7ebe9c6a22",
         "term:summary": "9b5cfeab77af5164"
       },
       "acceptance": [
-        "WHEN a compact is written THEN project terms SHALL be extracted from the same week and stored with their meaning and first-seen message id",
+        "WHEN a compact exists whose week has no extracted terms THEN extraction SHALL run for it, the trigger being that state rather than the moment of writing, so an interrupted manual-driver run resumes correctly",
         "WHEN a term already exists for a project THEN it SHALL NOT be duplicated and its first-seen message id SHALL NOT move later",
-        "WHEN term extraction runs THEN it SHALL use the cheap model tier",
-        "WHEN an analytic prompt is assembled for a project THEN that project's term lexicon SHALL be present in the prompt preamble"
+        "WHEN term extraction runs THEN it SHALL use the cheap model tier"
       ],
       "verify": {
         "kind": "test",
@@ -958,14 +1028,15 @@
         "T017"
       ],
       "spec_refs": {
+        "decision:fixture-recording": "a9325c0ba4d7e5fd",
         "decision:llm-driver-seam": "f6f9fe19e60b670f",
         "decision:llm-provider": "8817c58a037e78fd",
-        "decision:model-tiering": "68124323e9f3593f",
+        "decision:model-tiering": "f641405d3c3bfb0e",
         "term:fake-driver": "0e2bcb5c20d015f9",
-        "term:fixture": "531821e7b61ca6ee",
+        "term:fixture": "6313361ce8c08c87",
         "term:llm-driver": "5f882bb206344096",
         "term:manual-driver": "4e188a30bee5f10a",
-        "term:model-tier": "a48558daa737fdfa"
+        "term:model-tier": "5933b750e9683c2b"
       },
       "acceptance": [
         "WHEN the provider driver is selected by environment variable THEN model calls SHALL reach the configured provider with no other code change",
@@ -993,12 +1064,19 @@
       ],
       "spec_refs": {
         "decision:audio-retention": "c53e645e008ba03e",
+        "decision:pending-capture": "8636f0f3b30d3df0",
         "decision:transcript-as-derivative": "e8dc6daa9f55c24f",
         "decision:transcription-provider": "f65a1d3ac1c86c7a",
+        "decision:transcription-seam": "af35bc86af430cb2",
         "decision:voice-deferred": "963cc80ffc471af7",
         "term:capture": "684b3877e8815451",
+        "term:current-project": "dbd3a53448316f4f",
         "term:derivative": "a1bc5eca2387a4e8",
+        "term:llm-driver": "5f882bb206344096",
         "term:message": "04ffb13fdb58cb09",
+        "term:model-tier": "5933b750e9683c2b",
+        "term:pending-capture": "3813a44589ba8b21",
+        "term:transcriber": "d0662286b7b3b1ac",
         "term:transcript": "a85098084a34eb15"
       },
       "acceptance": [
@@ -1006,7 +1084,9 @@
         "WHEN transcription completes THEN the result SHALL be stored as a transcript row keyed to that message and the message row SHALL NOT be updated",
         "WHEN a transcript exists THEN every prompt, command and export SHALL render the message exactly as it would render a typed one",
         "WHEN transcription fails THEN the message SHALL remain in the log with its audio path so it can be retried",
-        "WHEN audio has been transcribed THEN it SHALL be retained or deleted according to the resolved retention decision, and the applied rule SHALL be documented"
+        "WHEN audio has been transcribed THEN it SHALL be retained or deleted according to the resolved retention decision, and the applied rule SHALL be documented",
+        "WHEN audio is transcribed THEN it SHALL go through the transcriber seam and SHALL NOT pass through the LLM driver protocol",
+        "WHEN a voice message arrives from a user with no current project THEN it SHALL be held as a pending capture with its audio path and filed on the next /use or /new"
       ],
       "verify": {
         "kind": "test",

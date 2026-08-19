@@ -22,6 +22,8 @@
     - _accept:_ WHEN a project name is inserted that differs from an existing one only by case THEN the insert SHALL be rejected
     - _accept:_ WHEN any code attempts to delete a message row or update its text, author, timestamp, project or source THEN the database itself SHALL abort the statement
     - _accept:_ WHEN any code attempts to update or delete a compact whose frozen flag is set THEN the database itself SHALL abort the statement
+    - _accept:_ WHEN a pending capture is stored THEN it SHALL carry its source and audio path so a voice message sent before any project exists is held as faithfully as a text one
+    - _accept:_ WHEN a manual request is stored THEN it SHALL carry the requester's telegram id, the input pin it was built from and the model that answered it
     - _verify (test):_ uv run pytest tests/test_migrations.py -q
 - [x] **T004** Repositories for projects, messages and the current-project pointer ← T003
     - _accept:_ WHEN a message is stored THEN the repository SHALL expose insert and hide operations only, with no update of text, author, timestamp or project and no delete
@@ -37,6 +39,7 @@
     - _accept:_ WHEN a message is captured THEN no model call and no network fetch SHALL occur before the database commit
     - _accept:_ WHEN a user with no current project set sends a message THEN the text SHALL be stored as a pending capture with its original timestamp and the user SHALL be asked in Russian to pick or create a project, and no project SHALL be guessed
     - _accept:_ WHEN the configured LLM driver is unreachable THEN capture SHALL still succeed
+    - _accept:_ WHEN a message is neither text nor voice THEN the bot SHALL refuse it with a short Russian explanation of what Midden accepts and SHALL write nothing
     - _verify (test):_ uv run pytest tests/test_capture.py -q
 - [x] **T007** Project commands: /new and /use with an inline project picker ← T004, T005
     - _accept:_ WHEN a user issues /new with a name THEN a project SHALL be created and SHALL become that user's current project
@@ -44,8 +47,10 @@
     - _accept:_ WHEN a user issues /use THEN an inline keyboard of existing projects SHALL be shown and selecting one SHALL switch only that user's current project
     - _accept:_ WHEN a user selects or creates a project and has pending captures THEN those SHALL be written into that project's raw log in arrival order with their original timestamps and the user SHALL be told how many were filed
     - _accept:_ WHEN a user issues /archive THEN the current project SHALL become archived, SHALL disappear from the /use picker and SHALL keep every message, compact and summary intact
+    - _accept:_ WHEN a user issues /use with a project name THEN that project SHALL be selected even if it is archived
+    - _accept:_ WHEN a user issues /unarchive with a project name THEN that project SHALL return to active and reappear in the picker
     - _verify (test):_ uv run pytest tests/test_projects.py -q
-- [ ] **T008** LLM driver Protocol, Fake driver, and tier selection ← T002
+- [x] **T008** LLM driver Protocol, Fake driver, and tier selection ← T002
     - _accept:_ WHEN any part of the system needs a model THEN it SHALL call the driver Protocol whose only method is complete, taking a prompt string and returning a string
     - _accept:_ WHEN the driver is selected by environment variable THEN switching the value SHALL change the implementation with no other code change
     - _accept:_ WHEN the Fake driver is active THEN it SHALL return a deterministic response derived from the prompt and SHALL make no network call
@@ -61,11 +66,14 @@
     - _accept:_ WHEN a summary is requested THEN the call SHALL declare the analytic tier
     - _accept:_ WHEN a voice message has a transcript THEN the shared renderer SHALL render the transcript in its place, and a message with neither text nor transcript SHALL render as an explicit not-transcribed marker
     - _accept:_ WHEN the same database state is rendered twice THEN the assembled prompt SHALL be byte-identical and SHALL contain no wall-clock value
+    - _accept:_ WHEN any analytic prompt is assembled THEN one shared preamble builder SHALL prefix it with the project's known terms and their meanings, so every prompt kind inherits the lexicon from one place
+    - _accept:_ WHEN a prompt is built THEN its input pin SHALL be returned alongside it so the same prompt can be rebuilt byte-identically later
     - _verify (test):_ uv run pytest tests/test_prompts.py -q
 - [ ] **T010** /sum over the full raw log as an interim walking skeleton, stored as a summary version ← T006, T007, T009
     - _accept:_ WHEN a user issues /sum before compaction exists THEN a summary SHALL be produced from the current project's full raw log and delivered in the chat, this whole-log input being interim and superseded by T019
     - _accept:_ WHEN a summary is produced THEN it SHALL be stored as a new version recording its creation time, the highest message id it covered and the model identifier
     - _accept:_ WHEN /sum is issued for a project with no messages THEN the bot SHALL say so and SHALL NOT call the model
+    - _accept:_ WHEN a summary does not fit one Telegram message THEN it SHALL be delivered as a Markdown document with no section truncated or split
     - _verify (test):_ uv run pytest tests/test_sum.py -q
 - [ ] **T011** Runnable bot entrypoint with long polling and a local Dockerfile ← T010
     - _accept:_ WHEN the entrypoint is run with a valid environment THEN the bot SHALL start long polling and register every implemented handler
@@ -84,18 +92,23 @@
     - _accept:_ WHEN the Manual driver is handed a prompt with no stored answer THEN it SHALL write the prompt to prompts/out_NNN.txt with a monotonic sequence number, persist a pending request carrying the prompt hash, deliver it to the operator with that sequence number, and raise manual pending
     - _accept:_ WHEN manual pending is raised THEN the triggering command SHALL report the sequence number in Russian and stop, and nothing SHALL be held in memory awaiting the answer
     - _accept:_ WHEN the process restarts THEN a pending request SHALL still be answerable
+    - _accept:_ WHEN a pending request is written THEN it SHALL record the requester's telegram id and the input pin, so the re-run rebuilds the identical prompt and the result reaches whoever asked for it
     - _verify (test):_ uv run pytest tests/test_manual_driver.py -q
 - [ ] **T014** /paste command: feed a human-supplied response back into the pipeline ← T013, T010
     - _accept:_ WHEN the operator issues /paste with a sequence number and a response THEN the response SHALL be stored against that request's prompt hash and the command that raised it SHALL be re-run
     - _accept:_ WHEN the command is re-run THEN it SHALL rebuild the identical prompt, receive the stored answer and complete, producing an artifact indistinguishable from one produced by a real provider driver
     - _accept:_ WHEN /paste names an unknown or already answered sequence number THEN the bot SHALL refuse and SHALL NOT overwrite an existing response
     - _accept:_ WHEN an operation needs several model calls THEN each /paste SHALL advance it by exactly one call and the next pending prompt SHALL be reported
+    - _accept:_ WHEN an answer is accepted THEN it SHALL be written to the fixtures store keyed by the prompt hash and the model identifier, in the same step
+    - _accept:_ WHEN the re-run completes THEN the result SHALL be delivered to the user who originally asked, not to the operator who answered
+    - _accept:_ WHEN messages are captured between the pending request and the paste THEN the rebuilt prompt SHALL be byte-identical because it is rebuilt from the stored input pin
     - _verify (test):_ uv run pytest tests/test_paste.py -q
 - [ ] **T015** Replay driver and the fixtures store ← T008
     - _accept:_ WHEN the Replay driver receives a prompt whose exact SHA-256 matches a stored fixture THEN it SHALL return the recorded response without a network call
     - _accept:_ WHEN the Replay driver receives a prompt with no matching fixture THEN it SHALL fail loudly rather than fabricate a response
     - _accept:_ WHEN a fixture is recorded THEN it SHALL contain no real Telegram id, nickname, token or key
     - _accept:_ WHEN a prompt differs from a fixture by any byte THEN it SHALL be treated as a miss and SHALL NOT replay a near-matching response
+    - _accept:_ WHEN a fixture is stored THEN its key SHALL combine the prompt hash and the model identifier, so two providers answering one prompt do not collide
     - _verify (test):_ uv run pytest tests/test_replay_driver.py -q
 - [ ] **T016** Synthetic corpus generator with a manifest of planted defects ← T004
     - _accept:_ WHEN the generator runs THEN it SHALL produce roughly 300 messages spanning three months from three invented authors, including noise and abandoned threads
@@ -108,6 +121,7 @@
     - _accept:_ WHEN two prompt revisions are scored THEN their recall SHALL be directly comparable on the same corpus
     - _accept:_ WHEN a produced summary omits a section or reorders sections THEN the harness SHALL report a schema violation
     - _accept:_ WHEN the harness scores a prompt revision THEN it SHALL run against recorded fixtures so the run is offline and deterministic, and a prompt with no fixture SHALL be reported as unscored rather than skipped silently
+    - _accept:_ WHEN two candidate providers have answered the same corpus prompts THEN the harness SHALL score them side by side on planted-contradiction recall, which is the procedure that resolves the provider decision
     - _verify (test):_ uv run pytest tests/test_prompt_harness.py -q
 
 ## S3
@@ -117,18 +131,19 @@
     - _accept:_ WHEN a compact already exists for a project and ISO week THEN no code path SHALL update, delete or regenerate it
     - _accept:_ WHEN the current incomplete ISO week is considered THEN it SHALL NOT be compacted
     - _accept:_ WHEN a compact is requested THEN the call SHALL declare the analytic tier
-    - _accept:_ WHEN any analytic prompt is built THEN it SHALL be prefixed with the project's known terms and their meanings
     - _verify (test):_ uv run pytest tests/test_compaction.py -q
 - [ ] **T019** Lazy compaction trigger and two-tier summary assembly ← T018, T010
     - _accept:_ WHEN /sum is issued and complete ISO weeks lack compacts THEN those weeks SHALL be compacted oldest first before the summary is assembled
     - _accept:_ WHEN a summary is assembled THEN its input SHALL be every compact of the project plus only the messages written after the last compacted week
     - _accept:_ WHEN compaction of several weeks is triggered at once THEN the bot SHALL tell the user in Russian that it is working
     - _accept:_ WHEN a summary is stored THEN it SHALL record which compacts it was based on
+    - _accept:_ WHEN lazy compaction runs THEN archived projects SHALL be skipped
     - _verify (test):_ uv run pytest tests/test_lazy_compaction.py -q
 - [ ] **T020** /gaps: contradictions and holes reported on their own ← T019
     - _accept:_ WHEN a user issues /gaps THEN the bot SHALL report only contradictions, unresolved questions and unstated assumptions for the current project
     - _accept:_ WHEN a contradiction is reported THEN both sides SHALL be quoted with their dates and authors rather than paraphrased
     - _accept:_ WHEN no contradiction is found THEN the bot SHALL say so plainly and SHALL NOT invent one
+    - _accept:_ WHEN /gaps runs THEN it SHALL reuse the two-tier assembled input rather than re-reading the whole raw log
     - _verify (test):_ uv run pytest tests/test_gaps.py -q
 - [ ] **T021** /diff: what changed between two summary versions ← T019
     - _accept:_ WHEN a user issues /diff THEN the bot SHALL compare the two most recent summary versions of the current project section by section
@@ -154,14 +169,13 @@
 - [ ] **T024** Derived views: /q, /team, /pitch ← T019
     - _accept:_ WHEN a user issues /q THEN the bot SHALL list the open questions of the current project and who raised each
     - _accept:_ WHEN a user issues /team THEN the bot SHALL list the roles the described scope implies and which are unfilled
-    - _accept:_ WHEN a user issues /pitch THEN the bot SHALL produce a fixed pitch artifact containing the problem, the solution, who it is for, what is already decided and what is still open, drawn from schema sections 1, 2, 3, 5 and 7, and SHALL state a section as empty rather than inventing material for it
+    - _accept:_ WHEN a user issues /pitch THEN the bot SHALL produce a fixed pitch artifact drawn from schema sections 1, 2, 3, 5 and 7 — the gist, the problem and whose it is, the solution, money, and what is still open — and SHALL state a section as empty rather than inventing material for it
     - _accept:_ WHEN any of these commands runs THEN it SHALL reuse the two-tier assembled input rather than re-reading the whole raw log
     - _verify (test):_ uv run pytest tests/test_derived_views.py -q
 - [ ] **T025** Project-term extraction into a per-project lexicon ← T018
-    - _accept:_ WHEN a compact is written THEN project terms SHALL be extracted from the same week and stored with their meaning and first-seen message id
+    - _accept:_ WHEN a compact exists whose week has no extracted terms THEN extraction SHALL run for it, the trigger being that state rather than the moment of writing, so an interrupted manual-driver run resumes correctly
     - _accept:_ WHEN a term already exists for a project THEN it SHALL NOT be duplicated and its first-seen message id SHALL NOT move later
     - _accept:_ WHEN term extraction runs THEN it SHALL use the cheap model tier
-    - _accept:_ WHEN an analytic prompt is assembled for a project THEN that project's term lexicon SHALL be present in the prompt preamble
     - _verify (test):_ uv run pytest tests/test_project_terms.py -q
 - [ ] **T026** Link capture: store fetched title and opening paragraph beside the message ← T006
     - _accept:_ WHEN a captured message contains a URL THEN the page title and opening paragraph SHALL be fetched after the commit and stored as a link preview row keyed to that message, never written into the message text
@@ -181,6 +195,8 @@
     - _accept:_ WHEN a transcript exists THEN every prompt, command and export SHALL render the message exactly as it would render a typed one
     - _accept:_ WHEN transcription fails THEN the message SHALL remain in the log with its audio path so it can be retried
     - _accept:_ WHEN audio has been transcribed THEN it SHALL be retained or deleted according to the resolved retention decision, and the applied rule SHALL be documented
+    - _accept:_ WHEN audio is transcribed THEN it SHALL go through the transcriber seam and SHALL NOT pass through the LLM driver protocol
+    - _accept:_ WHEN a voice message arrives from a user with no current project THEN it SHALL be held as a pending capture with its audio path and filed on the next /use or /new
     - _verify (test):_ uv run pytest tests/test_voice.py -q
 - [ ] **T029** Deployment and backup of the database and export bundles ← T011, T022
     - _accept:_ WHEN the bot is deployed to the chosen target THEN it SHALL run unattended with its environment supplied out of band and its data on persistent storage
