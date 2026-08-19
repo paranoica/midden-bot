@@ -111,3 +111,18 @@ def test_views_carry_the_project_lexicon(repositories: Repositories) -> None:
     )
 
     assert "прослойка: промежуточный слой" in prompt
+
+
+async def test_fake_driver_answers_each_view_in_its_own_shape(
+    repositories: Repositories, registry: DriverRegistry
+) -> None:
+    project = _seed(repositories)
+
+    questions = await produce_view(repositories, registry, project, View.QUESTIONS, ALPHA, now=NOW)
+    team = await produce_view(repositories, registry, project, View.TEAM, ALPHA, now=NOW)
+    pitch = await produce_view(repositories, registry, project, View.PITCH, ALPHA, now=NOW)
+
+    assert questions.body is not None and "Открытые вопросы" in questions.body
+    assert team.body is not None and "Кого не хватает" in team.body
+    assert pitch.body is not None and "Что ещё открыто" in pitch.body
+    assert "Противоречия и нестыковки" not in (questions.body + team.body + pitch.body)
