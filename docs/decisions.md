@@ -404,3 +404,19 @@
   with a one-line message saying what it is. Sections are never truncated and never split mid-section.
 - **Consequences:** Every read command shares one delivery helper. The document is the same Markdown the
   Export bundle uses, so what a user reads in chat and what lands in git are the same text.
+
+<!-- @anchor decision:web-research-seam refs:term:llm-driver,term:transcriber,term:summary-schema,term:summary -->
+### D-036 — External facts come from a separate research seam and are always labelled
+- **Context:** A Summary is only as good as what the group wrote, and some questions cannot be
+  answered from the log at all — regulation, what a component costs, whether someone already built
+  this. The obvious shortcut is to let the model answer from memory, which is the fastest way to get
+  confident nonsense: a model cannot tell recall from invention, and its knowledge has a cutoff.
+- **Decision:** Analytic prompts forbid supplying external facts from model memory. Instead a
+  separate research seam — `search(query) -> results`, selected by its own environment variable and
+  independent of the LLM driver, exactly as the Transcriber is — fetches material for the open
+  questions of a Project. Everything it returns is written into the prompt as a clearly fenced block
+  and rendered in the Summary with its source and retrieval date, marked as external and unverified.
+  A fact whose source cannot be named is not used.
+- **Consequences:** The Summary gains a third input kind alongside Compacts and the raw tail, so the
+  Input pin must cover the research block too, or a re-run stops being byte-identical. Until the seam
+  exists, external questions stay in section 7 as things to check, which is the current behaviour.

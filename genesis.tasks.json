@@ -1136,6 +1136,46 @@
         "tools/backup.sh"
       ],
       "effort": "M"
+    },
+    {
+      "id": "T030",
+      "title": "Web research seam: fetch external facts for open questions and label them",
+      "sprint": "S5",
+      "status": "todo",
+      "dependencies": [
+        "T019",
+        "T027"
+      ],
+      "spec_refs": {
+        "decision:pinned-prompt-input": "9bc71b1a883439be",
+        "decision:web-research-seam": "91c8227b5a582e51",
+        "term:input-pin": "b0466f41c0306927",
+        "term:llm-driver": "5f882bb206344096",
+        "term:manual-driver": "4e188a30bee5f10a",
+        "term:manual-pending": "14fbcc4ebe0d92dc",
+        "term:summary": "9b5cfeab77af5164",
+        "term:summary-schema": "49beff8ae0b0b836",
+        "term:transcriber": "d0662286b7b3b1ac"
+      },
+      "acceptance": [
+        "WHEN a research provider is configured THEN external lookups SHALL go through a seam separate from the LLM driver, selected by its own environment variable",
+        "WHEN research results are put into a prompt THEN they SHALL sit in a clearly fenced block that the prompt marks as external and unverified",
+        "WHEN a summary renders a fact that came from research THEN it SHALL carry its source and retrieval date and SHALL be visually separated from what the group said",
+        "WHEN a fact has no nameable source THEN it SHALL NOT be used",
+        "WHEN a prompt containing research results is rebuilt from its input pin THEN it SHALL be byte-identical, so the research block SHALL be pinned alongside the messages",
+        "WHEN no research provider is configured THEN external questions SHALL remain in section 7 as things to check, exactly as today"
+      ],
+      "verify": {
+        "kind": "test",
+        "handle": "uv run pytest tests/test_research.py -q"
+      },
+      "files": [
+        "midden/research/__init__.py",
+        "midden/research/base.py",
+        "midden/prompts/research.py",
+        "tests/test_research.py"
+      ],
+      "effort": "L"
     }
   ]
 }
