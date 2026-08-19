@@ -1,7 +1,13 @@
 from __future__ import annotations
 
+import sqlite3
+from collections.abc import Sequence
+from unittest.mock import patch
+
+import pytest
+
 from midden.bot.deps import Repositories
-from midden.db.repositories import MessageSource
+from midden.db.repositories import MessageRepository, MessageSource, PendingCapture
 from midden.pipeline.capture import capture_text, file_pending
 from midden.pipeline.projects import create_project, switch_project
 
@@ -140,3 +146,41 @@ def test_held_voice_is_filed_as_voice(repositories: Repositories) -> None:
     log = repositories.messages.raw_log(result.project.id)
 
     assert [(m.source, m.raw_audio_path) for m in log] == [(MessageSource.VOICE, "audio/1.ogg")]
+
+
+def test_filing_held_captures_is_all_or_nothing(repositories: Repositories) -> None:
+    capture_text(repositories, ALPHA, "alpha", "одна")
+    capture_text(repositories, ALPHA, "alpha", "вторая")
+    project = repositories.projects.create("target")
+
+    with (
+        patch.object(MessageRepository, "add_many", side_effect=sqlite3.OperationalError("locked")),
+        pytest.raises(sqlite3.OperationalError),
+    ):
+        file_pending(repositories, ALPHA, project.id)
+
+    assert len(repositories.pending.list_for(ALPHA)) == 2
+    assert repositories.messages.raw_log(project.id) == []
+
+
+def test_a_failure_midway_leaves_no_partial_messages(repositories: Repositories) -> None:
+    capture_text(repositories, ALPHA, "alpha", "одна")
+    capture_text(repositories, ALPHA, "alpha", "вторая")
+    project = repositories.projects.create("target")
+    original = MessageRepository.add_many
+
+    def explode_after_insert(
+        self: MessageRepository, project_id: int, items: Sequence[PendingCapture]
+    ) -> int:
+        original(self, project_id, items)
+        raise sqlite3.OperationalError("died after writing")
+
+    with (
+        patch.object(MessageRepository, "add_many", explode_after_insert),
+        pytest.raises(sqlite3.OperationalError),
+    ):
+        file_pending(repositories, ALPHA, project.id)
+
+    filed = repositories.messages.raw_log(project.id)
+    assert len(filed) == 2
+    assert repositories.pending.list_for(ALPHA) == []

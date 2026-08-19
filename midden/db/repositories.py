@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import sqlite3
+from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from enum import StrEnum
@@ -353,6 +354,30 @@ class MessageRepository:
     def hide(self, message_id: int) -> None:
         with self.database.transaction() as connection:
             connection.execute("UPDATE messages SET hidden = 1 WHERE id = ?", (message_id,))
+
+    def add_many(self, project_id: int, items: Sequence[PendingCapture]) -> int:
+        if not items:
+            return 0
+
+        with self.database.transaction() as connection:
+            for item in items:
+                connection.execute(
+                    "INSERT INTO messages (project_id, author, author_id, ts, text, source, "
+                    "raw_audio_path) VALUES (?, ?, ?, ?, ?, ?, ?)",
+                    (
+                        project_id,
+                        item.author,
+                        item.user_id,
+                        item.ts,
+                        item.text,
+                        item.source.value,
+                        item.raw_audio_path,
+                    ),
+                )
+            connection.execute(
+                "DELETE FROM pending_captures WHERE user_id = ?", (items[0].user_id,)
+            )
+        return len(items)
 
     def max_id(self, project_id: int) -> int:
         with self.database.connect() as connection:

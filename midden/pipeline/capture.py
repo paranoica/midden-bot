@@ -55,15 +55,4 @@ def file_pending(repositories: Repositories, user_id: int, project_id: int) -> i
     if not held:
         return 0
 
-    for item in held:
-        repositories.messages.add(
-            project_id=project_id,
-            author=item.author,
-            author_id=item.user_id,
-            text=item.text,
-            ts=item.ts,
-            source=item.source,
-            raw_audio_path=item.raw_audio_path,
-        )
-    repositories.pending.clear_for(user_id)
-    return len(held)
+    return repositories.messages.add_many(project_id, held)
