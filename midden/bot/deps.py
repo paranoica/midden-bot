@@ -9,6 +9,7 @@ from midden.db.repositories import (
     MessageRepository,
     PendingCaptureRepository,
     ProjectRepository,
+    SummaryRepository,
 )
 
 REPOSITORIES_KEY = "repos"
@@ -20,6 +21,7 @@ class Repositories:
     messages: MessageRepository
     current: CurrentProjectRepository
     pending: PendingCaptureRepository
+    summaries: SummaryRepository
 
     @classmethod
     def build(cls, database: Database) -> Repositories:
@@ -28,6 +30,7 @@ class Repositories:
             messages=MessageRepository(database),
             current=CurrentProjectRepository(database),
             pending=PendingCaptureRepository(database),
+            summaries=SummaryRepository(database),
         )
 
 

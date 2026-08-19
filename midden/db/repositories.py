@@ -44,6 +44,17 @@ class Message:
 
 
 @dataclass(frozen=True, slots=True)
+class Summary:
+    id: int
+    project_id: int
+    created_at: str
+    body: str
+    based_on_compacts: str
+    based_on_msg_to: int | None
+    model: str
+
+
+@dataclass(frozen=True, slots=True)
 class PendingCapture:
     id: int
     user_id: int
@@ -79,6 +90,19 @@ def _message(row: sqlite3.Row) -> Message:
         source=MessageSource(str(row["source"])),
         raw_audio_path=None if audio is None else str(audio),
         hidden=bool(row["hidden"]),
+    )
+
+
+def _summary(row: sqlite3.Row) -> Summary:
+    based_on = row["based_on_msg_to"]
+    return Summary(
+        id=int(row["id"]),
+        project_id=int(row["project_id"]),
+        created_at=str(row["created_at"]),
+        body=str(row["body"]),
+        based_on_compacts=str(row["based_on_compacts"]),
+        based_on_msg_to=None if based_on is None else int(based_on),
+        model=str(row["model"]),
     )
 
 
@@ -250,6 +274,38 @@ class CurrentProjectRepository:
     def clear_for_project(self, project_id: int) -> None:
         with self.database.transaction() as connection:
             connection.execute("DELETE FROM current_projects WHERE project_id = ?", (project_id,))
+
+
+class SummaryRepository:
+    def __init__(self, database: Database) -> None:
+        self.database = database
+
+    def add(
+        self,
+        project_id: int,
+        body: str,
+        based_on_compacts: str,
+        based_on_msg_to: int | None,
+        model: str,
+    ) -> Summary:
+        with self.database.transaction() as connection:
+            cursor = connection.execute(
+                "INSERT INTO summaries (project_id, created_at, body, based_on_compacts, "
+                "based_on_msg_to, model) VALUES (?, ?, ?, ?, ?, ?)",
+                (project_id, utc_now(), body, based_on_compacts, based_on_msg_to, model),
+            )
+            row = connection.execute(
+                "SELECT * FROM summaries WHERE id = ?", (cursor.lastrowid,)
+            ).fetchone()
+        return _summary(row)
+
+    def latest(self, project_id: int, limit: int = 1) -> list[Summary]:
+        with self.database.connect() as connection:
+            rows = connection.execute(
+                "SELECT * FROM summaries WHERE project_id = ? ORDER BY id DESC LIMIT ?",
+                (project_id, limit),
+            ).fetchall()
+        return [_summary(row) for row in rows]
 
 
 class PendingCaptureRepository:
