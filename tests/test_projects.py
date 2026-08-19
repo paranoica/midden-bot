@@ -1,7 +1,12 @@
 from __future__ import annotations
 
-import pytest
+from typing import cast
 
+import pytest
+from aiogram import Bot
+from aiogram.exceptions import TelegramAPIError
+
+from midden.bot.delivery import announce
 from midden.bot.deps import Repositories
 from midden.pipeline.capture import capture_text
 from midden.pipeline.projects import (
@@ -232,3 +237,36 @@ def test_undelete_does_not_quietly_unarchive(repositories: Repositories) -> None
     assert repositories.projects.get(restored.id) is not None
     assert repositories.projects.list_active() == []
     assert switch_by_name(repositories, BETA, "мусор").project.id == restored.id
+
+
+class Recorder:
+    def __init__(self, refusing: set[int] | None = None) -> None:
+        self.sent: list[tuple[int, str]] = []
+        self.refusing = refusing or set()
+
+    async def send_message(self, chat_id: int, text: str) -> None:
+        if chat_id in self.refusing:
+            raise TelegramAPIError(method=None, message="chat not found")
+        self.sent.append((chat_id, text))
+
+
+async def test_a_deletion_is_announced_to_everyone_but_the_one_who_did_it() -> None:
+    bot = Recorder()
+
+    reached = await announce(
+        cast(Bot, bot), {ALPHA: "мито", BETA: "клоун", 333: "третий"}, ALPHA, "убрал"
+    )
+
+    assert reached == 2
+    assert [chat for chat, _ in bot.sent] == [BETA, 333]
+
+
+async def test_an_author_the_bot_cannot_reach_does_not_break_the_announcement() -> None:
+    bot = Recorder(refusing={BETA})
+
+    reached = await announce(
+        cast(Bot, bot), {ALPHA: "мито", BETA: "клоун", 333: "третий"}, ALPHA, "убрал"
+    )
+
+    assert reached == 1
+    assert [chat for chat, _ in bot.sent] == [333]

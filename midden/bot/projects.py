@@ -7,6 +7,7 @@ from aiogram.filters import Command, CommandObject
 from aiogram.types import CallbackQuery, InlineKeyboardButton, InlineKeyboardMarkup, Message
 
 from midden.bot import texts
+from midden.bot.delivery import announce
 from midden.bot.deps import Repositories
 from midden.config import Config
 from midden.pipeline.projects import (
@@ -142,7 +143,12 @@ def build_router() -> Router:
 
     @router.message(Command("delete"))
     async def handle_delete(
-        message: Message, command: CommandObject, author_id: int, repos: Repositories
+        message: Message,
+        command: CommandObject,
+        author: str,
+        author_id: int,
+        repos: Repositories,
+        config: Config,
     ) -> None:
         name = (command.args or "").strip()
         if not name:
@@ -156,6 +162,14 @@ def build_router() -> Router:
             return
 
         await message.answer(texts.PROJECT_DELETED.format(name=project.name))
+
+        if message.bot is not None:
+            await announce(
+                message.bot,
+                config.authors,
+                author_id,
+                texts.PROJECT_DELETED_BY_OTHER.format(author=author, name=project.name),
+            )
 
     @router.message(Command("undelete"))
     async def handle_undelete(

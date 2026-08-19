@@ -235,7 +235,7 @@
         "decision:pending-capture": "8636f0f3b30d3df0",
         "decision:per-user-current-project": "fcfd825742c08446",
         "decision:project-archival": "c78d77ef7262dc68",
-        "decision:project-deletion": "e40079b18f59f1c6",
+        "decision:project-deletion": "a334f81820c13a93",
         "term:capture": "684b3877e8815451",
         "term:current-project": "dbd3a53448316f4f",
         "term:hidden": "6396e01ed3ced119",
@@ -263,7 +263,10 @@
         "midden/bot/texts.py",
         "tests/test_projects.py"
       ],
-      "effort": "M"
+      "effort": "M",
+      "notes": [
+        "re-confirmed after the project-deletion decision"
+      ]
     },
     {
       "id": "T008",
@@ -738,7 +741,7 @@
         "decision:lazy-compaction": "76fd6cad54ae08f0",
         "decision:long-output-as-file": "e4f8204c9da1e96f",
         "decision:project-archival": "c78d77ef7262dc68",
-        "decision:project-deletion": "e40079b18f59f1c6",
+        "decision:project-deletion": "a334f81820c13a93",
         "decision:two-tier-summarization": "631c6f59318285f0",
         "term:compact": "7e3549da1b15fcec",
         "term:export-bundle": "1a8a899c17b8320d",
@@ -767,7 +770,10 @@
         "midden/pipeline/compaction.py",
         "tests/test_lazy_compaction.py"
       ],
-      "effort": "M"
+      "effort": "M",
+      "notes": [
+        "re-confirmed after the project-deletion decision"
+      ]
     },
     {
       "id": "T020",

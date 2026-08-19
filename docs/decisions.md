@@ -524,7 +524,9 @@
   Anyone on the whitelist may run either; there is no owner and no confirmation beyond having to type
   the name in full. A deleted Project vanishes from the `/use` picker, from selection by name, from
   unarchiving, and from every prompt and Export that follows, and every user's current-project pointer
-  is cleared so nobody keeps writing into it. Not one row is removed: Messages, Compacts, Summaries and
+  is cleared so nobody keeps writing into it. Because that clearing changes what the other two see
+  without them doing anything, the bot tells them who removed which Project and how to bring it back;
+  an author the bot cannot reach is skipped rather than failing the command. Not one row is removed: Messages, Compacts, Summaries and
   Transcripts stay exactly as they were, which is why the mark lives in its own table rather than in the
   `status` column — that column's CHECK constraint would have needed the projects table rebuilt, and a
   rebuild of a table other rows point at is the riskiest possible migration for the cheapest possible
