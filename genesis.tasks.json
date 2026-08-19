@@ -825,7 +825,7 @@
       "id": "T022",
       "title": "/export: deterministic Markdown bundle of log and summary",
       "sprint": "S4",
-      "status": "todo",
+      "status": "done",
       "dependencies": [
         "T010"
       ],
@@ -869,7 +869,7 @@
       "id": "T023",
       "title": "Log navigation commands: /log, /find, /undo",
       "sprint": "S4",
-      "status": "todo",
+      "status": "done",
       "dependencies": [
         "T006"
       ],

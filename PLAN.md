@@ -152,14 +152,14 @@
     - _verify (test):_ uv run pytest tests/test_diff.py -q
 
 ## S4
-- [ ] **T022** /export: deterministic Markdown bundle of log and summary ← T010
+- [x] **T022** /export: deterministic Markdown bundle of log and summary ← T010
     - _accept:_ WHEN a user issues /export THEN the bundle SHALL be written to projects/<name>/log.md and projects/<name>/summary.md on disk and the same two files SHALL be delivered in the chat
     - _accept:_ WHEN the log is rendered THEN every message SHALL carry its author and date and hidden messages SHALL be excluded
     - _accept:_ WHEN the same project is exported twice with no new messages THEN the rendered files SHALL be byte-identical
     - _accept:_ WHEN the export renders THEN no model call SHALL be made
     - _accept:_ WHEN the bundle is rendered THEN transcripts, link previews and the project term lexicon SHALL be included so the Markdown is readable without Midden
     - _verify (test):_ uv run pytest tests/test_export.py -q
-- [ ] **T023** Log navigation commands: /log, /find, /undo ← T006
+- [x] **T023** Log navigation commands: /log, /find, /undo ← T006
     - _accept:_ WHEN a user issues /log with a count THEN the bot SHALL show that many most recent non-hidden messages of the current project with authors and dates
     - _accept:_ WHEN a user issues /find with a term THEN the bot SHALL return matching non-hidden messages of the current project
     - _accept:_ WHEN a user issues /undo and their most recent message lies within the undo window THEN it SHALL be marked hidden and the row SHALL remain in the database
