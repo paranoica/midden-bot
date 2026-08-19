@@ -11,10 +11,13 @@ from midden.bot.deps import Repositories
 from midden.config import Config
 from midden.pipeline.projects import (
     InvalidProjectNameError,
+    ProjectDeletedError,
     ProjectNameTakenError,
     UnknownProjectError,
     archive_current,
     create_project,
+    delete_by_name,
+    restore_by_name,
     switch_by_name,
     switch_project,
     unarchive_by_name,
@@ -70,6 +73,9 @@ def build_router() -> Router:
             result = await asyncio.to_thread(create_project, repos, author_id, name)
         except ProjectNameTakenError:
             await message.answer(texts.PROJECT_EXISTS.format(name=name))
+            return
+        except ProjectDeletedError:
+            await message.answer(texts.PROJECT_ALREADY_DELETED.format(name=name))
             return
         except InvalidProjectNameError:
             await message.answer(texts.PROJECT_NAME_INVALID)
@@ -133,6 +139,47 @@ def build_router() -> Router:
             return
 
         await message.answer(texts.PROJECT_UNARCHIVED.format(name=result.project.name))
+
+    @router.message(Command("delete"))
+    async def handle_delete(
+        message: Message, command: CommandObject, author_id: int, repos: Repositories
+    ) -> None:
+        name = (command.args or "").strip()
+        if not name:
+            await message.answer(texts.DELETE_USAGE)
+            return
+
+        try:
+            project = await asyncio.to_thread(delete_by_name, repos, author_id, name)
+        except UnknownProjectError:
+            await message.answer(texts.PROJECT_NOT_FOUND.format(name=name))
+            return
+
+        await message.answer(texts.PROJECT_DELETED.format(name=project.name))
+
+    @router.message(Command("undelete"))
+    async def handle_undelete(
+        message: Message,
+        command: CommandObject,
+        author_id: int,
+        repos: Repositories,
+        transcriber: Transcriber,
+        config: Config,
+    ) -> None:
+        name = (command.args or "").strip()
+        if not name:
+            await message.answer(texts.UNDELETE_USAGE)
+            return
+
+        try:
+            result = await asyncio.to_thread(restore_by_name, repos, author_id, name)
+        except UnknownProjectError:
+            await message.answer(texts.UNDELETE_UNKNOWN.format(name=name))
+            return
+
+        await message.answer(texts.PROJECT_RESTORED.format(name=result.project.name))
+        if result.filed:
+            await transcribe_pending(repos, transcriber, config.audio_dir)
 
     @router.callback_query(F.data.startswith(CALLBACK_PREFIX))
     async def handle_pick(

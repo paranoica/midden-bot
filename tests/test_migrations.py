@@ -206,3 +206,40 @@ def test_transcript_is_keyed_to_a_message_without_touching_it(database: Database
 def test_foreign_keys_reject_an_orphan_message(database: Database) -> None:
     with pytest.raises(sqlite3.IntegrityError), database.transaction() as connection:
         _insert_message(connection, 999)
+
+
+def test_migration_007_adds_the_marker_without_touching_projects(
+    database: Database,
+) -> None:
+    migrate(database)
+
+    with database.connect() as connection:
+        rows = connection.execute("pragma table_info(project_deletions)")
+        columns = {row["name"] for row in rows}
+        check = connection.execute(
+            "select sql from sqlite_master where type = 'table' and name = 'projects'"
+        ).fetchone()["sql"]
+
+    assert columns == {"project_id", "deleted_by", "deleted_at"}
+    assert "CHECK (status IN ('active', 'archived'))" in check
+
+
+def test_deleting_a_project_marker_never_touches_the_raw_log(database: Database) -> None:
+    migrate(database)
+
+    with database.transaction() as connection:
+        connection.execute(
+            "INSERT INTO projects (name, name_folded, created_at) VALUES (?, ?, ?)",
+            ("мусор", "мусор", "2026-08-20T00:00:00+00:00"),
+        )
+        connection.execute(
+            "INSERT INTO messages (project_id, author, author_id, ts, text, source) "
+            "VALUES (1, 'мито', 1, '2026-08-20T00:00:00+00:00', 'мысль', 'text')"
+        )
+        connection.execute(
+            "INSERT INTO project_deletions (project_id, deleted_by, deleted_at) "
+            "VALUES (1, 1, '2026-08-20T00:00:00+00:00')"
+        )
+
+    with database.connect() as connection:
+        assert connection.execute("select count(*) from messages").fetchone()[0] == 1

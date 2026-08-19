@@ -6,10 +6,13 @@ from midden.bot.deps import Repositories
 from midden.pipeline.capture import capture_text
 from midden.pipeline.projects import (
     InvalidProjectNameError,
+    ProjectDeletedError,
     ProjectNameTakenError,
     UnknownProjectError,
     archive_current,
     create_project,
+    delete_by_name,
+    restore_by_name,
     switch_by_name,
     switch_project,
     unarchive_by_name,
@@ -155,3 +158,77 @@ def test_a_newline_in_a_name_collapses_instead_of_reaching_a_filename(
     result = create_project(repositories, ALPHA, "склад\nпо фоткам")
 
     assert result.project.name == "склад по фоткам"
+
+
+def test_deleting_a_project_hides_it_from_everyone(repositories: Repositories) -> None:
+    create_project(repositories, ALPHA, "мусор")
+    found = repositories.projects.find_by_name("мусор")
+    assert found is not None
+    repositories.current.set(BETA, found.id)
+
+    deleted = delete_by_name(repositories, ALPHA, "мусор")
+
+    assert deleted.name == "мусор"
+    assert repositories.projects.list_active() == []
+    assert repositories.current.get(ALPHA) is None
+    assert repositories.current.get(BETA) is None
+
+
+def test_a_deleted_project_keeps_every_row(repositories: Repositories) -> None:
+    project = create_project(repositories, ALPHA, "мусор").project
+    repositories.messages.add(project.id, "мито", ALPHA, "мысль")
+
+    delete_by_name(repositories, ALPHA, "мусор")
+
+    assert len(repositories.messages.raw_log(project.id)) == 1
+    assert repositories.projects.get(project.id) is not None
+
+
+def test_a_deleted_project_cannot_be_selected_or_unarchived(repositories: Repositories) -> None:
+    create_project(repositories, ALPHA, "мусор")
+    delete_by_name(repositories, ALPHA, "мусор")
+
+    with pytest.raises(UnknownProjectError):
+        switch_by_name(repositories, BETA, "мусор")
+    with pytest.raises(UnknownProjectError):
+        unarchive_by_name(repositories, BETA, "мусор")
+
+
+def test_a_deleted_name_is_not_quietly_reusable(repositories: Repositories) -> None:
+    create_project(repositories, ALPHA, "мусор")
+    delete_by_name(repositories, ALPHA, "мусор")
+
+    with pytest.raises(ProjectDeletedError):
+        create_project(repositories, ALPHA, "мусор")
+
+
+def test_undelete_brings_the_project_back_with_its_log(repositories: Repositories) -> None:
+    project = create_project(repositories, ALPHA, "мусор").project
+    repositories.messages.add(project.id, "мито", ALPHA, "мысль")
+    delete_by_name(repositories, ALPHA, "мусор")
+
+    result = restore_by_name(repositories, BETA, "мусор")
+
+    assert result.project.id == project.id
+    assert repositories.projects.list_active() == [result.project]
+    assert repositories.current.get(BETA) == project.id
+    assert len(repositories.messages.raw_log(project.id)) == 1
+
+
+def test_undelete_refuses_a_project_that_was_never_deleted(repositories: Repositories) -> None:
+    create_project(repositories, ALPHA, "живой")
+
+    with pytest.raises(UnknownProjectError):
+        restore_by_name(repositories, ALPHA, "живой")
+
+
+def test_undelete_does_not_quietly_unarchive(repositories: Repositories) -> None:
+    create_project(repositories, ALPHA, "мусор")
+    archive_current(repositories, ALPHA)
+    delete_by_name(repositories, ALPHA, "мусор")
+
+    restored = restore_by_name(repositories, ALPHA, "мусор").project
+
+    assert repositories.projects.get(restored.id) is not None
+    assert repositories.projects.list_active() == []
+    assert switch_by_name(repositories, BETA, "мусор").project.id == restored.id

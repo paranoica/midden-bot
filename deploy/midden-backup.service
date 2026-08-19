@@ -7,7 +7,8 @@ Type=oneshot
 User=midden
 Group=midden
 WorkingDirectory=/opt/midden
-EnvironmentFile=/opt/midden/.env
+Environment=MIDDEN_DB_PATH=/opt/midden/data/midden.db
+Environment=MIDDEN_EXPORT_DIR=/opt/midden/projects
 ExecStart=/opt/midden/tools/backup.sh /opt/midden/backups
 Nice=10
 IOSchedulingClass=idle

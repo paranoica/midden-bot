@@ -23,6 +23,10 @@ class ProjectNameTakenError(RuntimeError):
     pass
 
 
+class ProjectDeletedError(RuntimeError):
+    pass
+
+
 class InvalidProjectNameError(ValueError):
     pass
 
@@ -52,6 +56,9 @@ def create_project(repositories: Repositories, user_id: int, name: str) -> Switc
     try:
         project = repositories.projects.create(cleaned)
     except ProjectExistsError as error:
+        clashing = repositories.projects.find_by_name(cleaned)
+        if clashing is not None and repositories.projects.is_deleted(clashing.id):
+            raise ProjectDeletedError(cleaned) from error
         raise ProjectNameTakenError(cleaned) from error
 
     return _switch_to(repositories, user_id, project)
@@ -59,25 +66,19 @@ def create_project(repositories: Repositories, user_id: int, name: str) -> Switc
 
 def switch_project(repositories: Repositories, user_id: int, project_id: int) -> SwitchResult:
     project = repositories.projects.get(project_id)
-    if project is None:
+    if project is None or repositories.projects.is_deleted(project.id):
         raise UnknownProjectError(str(project_id))
 
     return _switch_to(repositories, user_id, project)
 
 
 def switch_by_name(repositories: Repositories, user_id: int, name: str) -> SwitchResult:
-    project = repositories.projects.find_by_name(name.strip())
-    if project is None:
-        raise UnknownProjectError(name)
-
+    project = _living(repositories, name)
     return _switch_to(repositories, user_id, project)
 
 
 def unarchive_by_name(repositories: Repositories, user_id: int, name: str) -> SwitchResult:
-    project = repositories.projects.find_by_name(name.strip())
-    if project is None:
-        raise UnknownProjectError(name)
-
+    project = _living(repositories, name)
     repositories.projects.activate(project.id)
     restored = repositories.projects.get(project.id)
     if restored is None:
@@ -97,6 +98,35 @@ def archive_current(repositories: Repositories, user_id: int) -> Project | None:
 
     repositories.projects.archive(project.id)
     repositories.current.clear_for_project(project.id)
+    return project
+
+
+def delete_by_name(repositories: Repositories, user_id: int, name: str) -> Project:
+    project = _living(repositories, name)
+
+    repositories.projects.delete(project.id, user_id)
+    repositories.current.clear_for_project(project.id)
+    return project
+
+
+def restore_by_name(repositories: Repositories, user_id: int, name: str) -> SwitchResult:
+    project = repositories.projects.find_by_name(name.strip())
+    if project is None or not repositories.projects.is_deleted(project.id):
+        raise UnknownProjectError(name)
+
+    repositories.projects.restore(project.id)
+    restored = repositories.projects.get(project.id)
+    if restored is None:
+        raise UnknownProjectError(name)
+
+    return _switch_to(repositories, user_id, restored)
+
+
+def _living(repositories: Repositories, name: str) -> Project:
+    project = repositories.projects.find_by_name(name.strip())
+    if project is None or repositories.projects.is_deleted(project.id):
+        raise UnknownProjectError(name)
+
     return project
 
 

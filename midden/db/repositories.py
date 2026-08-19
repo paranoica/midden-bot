@@ -319,10 +319,31 @@ class ProjectRepository:
     def list_active(self) -> list[Project]:
         with self.database.connect() as connection:
             rows = connection.execute(
-                "SELECT * FROM projects WHERE status = ? ORDER BY created_at, id",
+                "SELECT p.* FROM projects p "
+                "LEFT JOIN project_deletions d ON d.project_id = p.id "
+                "WHERE p.status = ? AND d.project_id IS NULL ORDER BY p.created_at, p.id",
                 (ProjectStatus.ACTIVE.value,),
             ).fetchall()
         return [_project(row) for row in rows]
+
+    def delete(self, project_id: int, deleted_by: int) -> None:
+        with self.database.transaction() as connection:
+            connection.execute(
+                "INSERT INTO project_deletions (project_id, deleted_by, deleted_at) "
+                "VALUES (?, ?, ?) ON CONFLICT (project_id) DO NOTHING",
+                (project_id, deleted_by, utc_now()),
+            )
+
+    def restore(self, project_id: int) -> None:
+        with self.database.transaction() as connection:
+            connection.execute("DELETE FROM project_deletions WHERE project_id = ?", (project_id,))
+
+    def is_deleted(self, project_id: int) -> bool:
+        with self.database.connect() as connection:
+            row = connection.execute(
+                "SELECT 1 FROM project_deletions WHERE project_id = ?", (project_id,)
+            ).fetchone()
+        return row is not None
 
     def archive(self, project_id: int) -> None:
         self._set_status(project_id, ProjectStatus.ARCHIVED)

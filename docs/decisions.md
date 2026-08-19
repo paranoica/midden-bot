@@ -338,7 +338,7 @@
   changing changes later documents. The preamble is bounded, since a Project's vocabulary is small
   compared with its log.
 
-<!-- @anchor decision:project-archival refs:term:project -->
+<!-- @anchor decision:project-archival refs:term:project,decision:project-deletion -->
 ### D-030 — A Project is archived, never deleted, and archiving only hides it from the picker
 - **Context:** The `archived` status exists in the data model with no way to reach it and no stated
   effect, which is exactly the kind of half-specified flag that later gets interpreted three different
@@ -513,3 +513,25 @@
   cannot rebuild the database. The restore path is verified rather than assumed: a snapshot restores
   with matching row counts and its append-only triggers intact, so a restored copy still refuses to
   delete a Message.
+
+<!-- @anchor decision:project-deletion refs:term:project,term:raw-log,term:hidden,term:message -->
+### D-042 — `/delete` takes a Project out of sight without taking anything out of the database
+- **Context:** Three people share one heap, and a heap needs a bin: a project started by mistake or
+  abandoned in a day should be removable by anyone, without asking. But the Raw log is append-only and
+  the database enforces it with a trigger, so "delete" had to mean one of two very different things —
+  gone from view, or gone from disk.
+- **Decision:** `/delete <name>` marks a Project deleted and `/undelete <name>` takes the mark off.
+  Anyone on the whitelist may run either; there is no owner and no confirmation beyond having to type
+  the name in full. A deleted Project vanishes from the `/use` picker, from selection by name, from
+  unarchiving, and from every prompt and Export that follows, and every user's current-project pointer
+  is cleared so nobody keeps writing into it. Not one row is removed: Messages, Compacts, Summaries and
+  Transcripts stay exactly as they were, which is why the mark lives in its own table rather than in the
+  `status` column — that column's CHECK constraint would have needed the projects table rebuilt, and a
+  rebuild of a table other rows point at is the riskiest possible migration for the cheapest possible
+  reason.
+- **Consequences:** Deletion is reversible and losing a project to a mistyped command costs one
+  `/undelete`. The trade is honest and must be said plainly: nothing is erased. Disk is not freed, and
+  a thought written in anger is still on disk after `/delete` — this is a bin, not a shredder. A deleted
+  name stays taken, so `/new` with it refuses and points at `/undelete` rather than silently creating a
+  second project with the same name. This narrows nothing in `decision:append-only-log`: the trigger
+  still refuses every delete, and no code path asks it to.

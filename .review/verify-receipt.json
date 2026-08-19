@@ -1,15 +1,13 @@
 {
   "receipt_version": 1,
-  "receipt_id": "4ce444a36c1a",
-  "findings_sha256": "32267b39d829162454c6f7c582bdcc1364030b0d87bdd7876545614d101eb49d",
+  "receipt_id": "003d21b931b2",
+  "findings_sha256": "487313292dac17502bf44fae8f4cf845ae25c5b0022921fb5fef9826d76fd2b1",
   "files": {
-    "midden/transcribe/local.py": "eff65fc317fba3eeed4e1c7e05aa79d34e54fc300fe37459ff63f77951672eb5",
-    "midden/bot/voice.py": "e8f5f913ac31ea9b16100559bf730025e45b66633dcc8f1ae28eaafbaca4a344",
-    "midden/config.py": "a448a44e36c586f8b9aef03c37c1612cb4c8762cbbdee8fd8b8c248948b66ab0"
+    "midden/pipeline/projects.py": "532367caa1e8c466e1a0c28b5566cd314ffd43ee9e9fb23ed9a1fc93423dfa85",
+    "midden/db/repositories.py": "8b4a7166d5afb4c2e1111b488588dd6be68b6ae918c1c4f29e278a91a5bb0a49",
+    "deploy/midden-backup.service": "06f8dee4bef0b51d50dc47611dc75768a7ac8d52e65156afacd481507407334f"
   },
   "summary": {
-    "CUT_NO_QUOTE": 3,
-    "VERIFIED": 2,
-    "RELOCATE": 1
+    "VERIFIED": 4
   }
 }
