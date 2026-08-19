@@ -1,11 +1,18 @@
 from __future__ import annotations
 
+import asyncio
+import logging
+
 from aiogram import F, Router
 from aiogram.types import Message
 
 from midden.bot import texts
 from midden.bot.deps import Repositories
 from midden.pipeline.capture import capture_text
+from midden.pipeline.links import enrich_message, extract_urls
+
+logger = logging.getLogger("midden.capture")
+_background: set[asyncio.Task[object]] = set()
 
 
 def build_router() -> Router:
@@ -21,6 +28,11 @@ def build_router() -> Router:
             return
 
         await message.answer(texts.CAPTURED)
+
+        if result.message is not None and extract_urls(result.message.text):
+            task = asyncio.create_task(enrich_message(repos, result.message))
+            _background.add(task)
+            task.add_done_callback(_background.discard)
 
     @router.message(~F.text, ~F.voice)
     async def handle_unsupported(message: Message) -> None:
