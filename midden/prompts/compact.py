@@ -23,7 +23,9 @@ This is not a retelling. Skip small talk, scheduling and noise. Keep the wording
 statements verbatim where it carries a commitment, and attribute it to its author, because a later
 reader must be able to see who said what and when. Do not add anything not present in the week.
 This digest is frozen once written and will never be regenerated, so state what is true of this week
-alone, without speculating about what comes next.
+alone, without speculating about what comes next. Because it is frozen, an invented detail here is
+permanent and will be read a year from now as fact: when unsure whether something was decided or
+merely floated, write that it was floated. You have no internet and no knowledge outside this week.
 """.strip()
 
 

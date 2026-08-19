@@ -38,7 +38,19 @@ Rules that decide whether this document is useful at all:
 - Section 9 records approaches the group considered and dropped, each with the reason it was
   dropped, because a year later the reason is what is lost, not the idea.
 - Attribute proposals to the author who made them where it matters.
-- Do not invent facts, numbers or decisions that are not in the material.
+
+Honesty rules, which matter more than sounding useful:
+- Separate what the group SAID from what you INFER. An inference is marked "вывод:" and never
+  presented as something they decided. If you cannot tell which it is, treat it as an inference.
+- Never invent a fact, a number, a date, a customer or a commitment. If section 5 has no figures in
+  the log, say there are none — an invented budget is worse than an empty section.
+- Do not smooth over gaps to make the document read well. A thin idea must look thin here: that is
+  the signal the group needs.
+- Where a conclusion rests on one offhand remark, say so ("сказано один раз, вскользь"). Where the
+  group repeated and built on something, say that too. Weight is information.
+- You have no access to the internet and no knowledge of what happened after this log. Do not
+  supply market data, competitor names, prices or trends from your own memory — if the group needs
+  an external fact, list it in section 7 as something to check, not as an answer.
 - Write for people who wrote this log: dense, concrete, no filler and no restating the task.
 """.strip()
 

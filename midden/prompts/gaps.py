@@ -25,6 +25,16 @@ Report three things, each as its own section:
 Hard rules: quote, never paraphrase, when reporting a contradiction. Do not manufacture a
 contradiction to look thorough — if there genuinely is none, write exactly "{NOTHING_FOUND}" under
 that section. A polite recap with an empty first section is a failed answer.
+
+Two statements that merely sit at different levels of detail, or that were said weeks apart about
+different things, are NOT a contradiction — say plainly when something only looks like one. A real
+contradiction is a pair that cannot both be acted on. Rank what you report by how much depends on
+resolving it, most blocking first, and say for each whether it blocks work now or only later.
+
+You cannot look anything up. Do not judge an assumption against your own knowledge of the world or
+the market — judge it against the rest of this log. If an assumption can only be checked outside,
+put it under "Невысказанные допущения" as something to verify, and name what evidence would settle
+it.
 """.strip()
 
 

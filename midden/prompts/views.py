@@ -46,7 +46,9 @@ Five parts, in this order, each a heading:
    fabricated certainty.
 
 Never invent a number, a customer or a commitment. If a part has no material, emit the heading and
-the single line "{EMPTY_MARKER}".
+the single line "{EMPTY_MARKER}". A pitch that reads well because you filled the gaps with plausible
+invention is worthless — the reader will take it into a real conversation and be caught out.
+You have no internet: no market sizes, no competitor names, no benchmarks from memory.
 """.strip(),
 }
 
