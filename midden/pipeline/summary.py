@@ -2,12 +2,14 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 from dataclasses import dataclass
+from datetime import datetime
 
 from midden.bot.deps import Repositories
 from midden.db.repositories import Project, Summary
 from midden.llm.base import PromptKind, Tier
 from midden.llm.manual import CallContext
 from midden.llm.registry import DriverRegistry
+from midden.pipeline.compaction import compact_pending_weeks
 from midden.prompts.summary import build_summary_prompt
 
 
@@ -15,6 +17,7 @@ from midden.prompts.summary import build_summary_prompt
 class SummaryResult:
     summary: Summary | None
     empty: bool
+    compacted_weeks: int = 0
 
 
 async def produce_summary(
@@ -24,17 +27,28 @@ async def produce_summary(
     requester_id: int,
     up_to_id: int | None = None,
     terms: Mapping[str, str] | None = None,
+    now: datetime | None = None,
 ) -> SummaryResult:
-    messages = repositories.messages.raw_log(project.id, up_to_id=up_to_id)
-    if not messages:
+    if repositories.messages.max_id(project.id) == 0:
         return SummaryResult(summary=None, empty=True)
+
+    written = await compact_pending_weeks(
+        repositories, registry, project, requester_id, now=now, terms=terms
+    )
+
+    compacts = repositories.compacts.for_project(project.id)
+    tail_from = repositories.compacts.highest_covered_message(project.id)
+    messages = repositories.messages.raw_log(project.id, after_id=tail_from, up_to_id=up_to_id)
+    if not compacts and not messages:
+        return SummaryResult(summary=None, empty=True, compacted_weeks=len(written))
 
     prompt, pin = build_summary_prompt(
         project=project,
-        compacts=[],
+        compacts=[compact.body for compact in compacts],
         messages=messages,
         transcripts={},
         terms=terms or {},
+        compact_ids=[compact.id for compact in compacts],
     )
     context = CallContext(
         requester_id=requester_id,
@@ -49,7 +63,7 @@ async def produce_summary(
         project_id=project.id,
         body=body,
         based_on_compacts=pin.encode(),
-        based_on_msg_to=pin.msg_id_to,
+        based_on_msg_to=max(pin.msg_id_to, tail_from),
         model=driver.model,
     )
-    return SummaryResult(summary=summary, empty=False)
+    return SummaryResult(summary=summary, empty=False, compacted_weeks=len(written))
