@@ -184,7 +184,7 @@
     - _verify (test):_ uv run pytest tests/test_link_capture.py -q
 
 ## S5
-- [~] **T027** Provider driver for the real analytic and cheap tiers ← T017
+- [x] **T027** Provider driver for the real analytic and cheap tiers ← T017
     - _accept:_ WHEN the provider driver is selected by environment variable THEN model calls SHALL reach the configured provider with no other code change
     - _accept:_ WHEN a provider call fails or is rate limited THEN the failure SHALL be surfaced in Russian to the user and SHALL NOT corrupt or partially write any derivative
     - _accept:_ WHEN the analytic and cheap tiers are configured to different models THEN each call site SHALL reach the model of its declared tier

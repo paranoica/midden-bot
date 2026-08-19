@@ -433,3 +433,25 @@
 - **Consequences:** Relocating between providers is copying one volume. Because the host is now
   someone else's machine, the raw log leaves the group's own hardware, which raises the value of the
   Export bundle as an independent copy. Audio is excluded from backups until retention is settled.
+
+<!-- @anchor decision:llm-provider refs:term:llm-driver,term:model-tier,term:synthetic-corpus,term:contradiction,term:compact,term:summary -->
+### D-038 — The analytic tier runs on DeepSeek V4 Pro, chosen by measured Contradiction recall
+- **Context:** The provider was deliberately left open until it could be settled by measurement
+  rather than taste, and `decision:model-tiering` already established that at this volume cost is not
+  an input to the choice. The deciding procedure was fixed in advance: score candidates on planted
+  Contradiction recall over the Synthetic corpus, through the same two-tier path production uses.
+- **Decision:** The analytic Model tier runs `deepseek-v4-pro` and the cheap tier `deepseek-v4-flash`,
+  reached over DeepSeek's Anthropic-Messages-compatible endpoint. The provider driver speaks that one
+  wire shape, so the provider is chosen by two environment variables and no code change. Measured on
+  300 messages across thirteen weeks, compacted week by week and then summarised from those Compacts:
+  DeepSeek V4 Pro recovered every planted Contradiction and every discarded option (1.00 and 1.00),
+  emitted all nine schema sections in order and quoted 59 of 59 citations verbatim — level with an
+  Opus-class model at roughly a quarter of the cost, where a Sonnet-class model scored 0.75 because
+  one planted Contradiction survived in none of its thirteen Compacts.
+- **Consequences:** A Compact is frozen forever, so the compaction step, not the Summary step, is what
+  a provider is judged on — a weaker model bakes a permanent hole into the project's memory. Two
+  properties of this provider follow the group into production: its terms permit training on API
+  inputs by default and it processes data in the PRC, which the group accepted for now without making
+  privacy a selection criterion; and it spends most of its output budget on reasoning before writing,
+  so the output ceiling must stay far above the visible answer or a call returns nothing at all.
+  Reversing the choice is changing the base URL and the two model identifiers.

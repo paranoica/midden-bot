@@ -658,7 +658,10 @@
         "tools/score_prompts.py",
         "tests/test_prompt_harness.py"
       ],
-      "effort": "M"
+      "effort": "M",
+      "notes": [
+        "harness scored deepseek, opus and sonnet on one corpus; that comparison is what resolved decision:llm-provider"
+      ]
     },
     {
       "id": "T018",
@@ -1023,7 +1026,7 @@
       "id": "T027",
       "title": "Provider driver for the real analytic and cheap tiers",
       "sprint": "S5",
-      "status": "doing",
+      "status": "done",
       "dependencies": [
         "T017"
       ],
@@ -1053,7 +1056,8 @@
       ],
       "effort": "M",
       "notes": [
-        "provider driver over the Anthropic Messages shape; measured on the synthetic corpus"
+        "provider driver over the Anthropic Messages shape; measured on the synthetic corpus",
+        "provider driver over the anthropic messages shape; deepseek and anthropic reachable by base url alone"
       ]
     },
     {

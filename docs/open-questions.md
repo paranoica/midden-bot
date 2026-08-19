@@ -2,14 +2,6 @@
 
 > Unresolved decisions. Each is anchored with the `decision:` slug it will graduate to.
 
-<!-- @anchor decision:llm-provider -->
-TODO(decision: which provider and model back the analytic tier in production — candidates discussed
-were an Anthropic Sonnet-class model and a Gemini Pro-class model, with the choice to be made by
-comparing section-8 (Contradiction) recall on the Synthetic corpus rather than on price, since at this
-volume the analytic tier costs single-digit dollars a month; no key has been purchased yet and no
-leaning was stated; affects the provider driver task and the cheap-tier configuration, and is the last
-step before Midden runs unattended).
-
 <!-- @anchor decision:transcription-provider -->
 TODO(decision: what transcribes voice messages — a local whisper.cpp/faster-whisper model, which needs
 no key and keeps raw thoughts off third-party servers but adds a heavy dependency and a model file, or
