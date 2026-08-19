@@ -1,0 +1,13 @@
+[Unit]
+Description=Midden — snapshot the raw log
+Documentation=file:///opt/midden/docs/deploy.md
+
+[Service]
+Type=oneshot
+User=midden
+Group=midden
+WorkingDirectory=/opt/midden
+EnvironmentFile=/opt/midden/.env
+ExecStart=/opt/midden/tools/backup.sh /opt/midden/backups
+Nice=10
+IOSchedulingClass=idle

@@ -101,6 +101,43 @@ Voice audio is deliberately excluded from the backup, and there is normally none
 is deleted the moment its transcript is stored (`decision:audio-retention`). Only recordings whose
 transcription failed sit on disk, waiting to be retried.
 
+## Backups
+
+A systemd timer takes the snapshot every night (`decision:backup-destination`); install it once:
+
+```bash
+install -m 644 deploy/midden-backup.service /etc/systemd/system/
+install -m 644 deploy/midden-backup.timer /etc/systemd/system/
+systemctl daemon-reload && systemctl enable --now midden-backup.timer
+systemctl list-timers midden-backup.timer   # confirm the next run
+```
+
+Snapshots land in `backups/` and anything older than thirty days is pruned. They stay **on the host**:
+losing the machine loses them too, and pulling a copy elsewhere is a manual act:
+
+```bash
+rsync -az -e "ssh -i <key> -o IdentitiesOnly=yes" \
+  root@<host>:/opt/midden/backups/ ~/backups/midden/
+```
+
+**Restoring.** Stop the bot, put the snapshot where the database lives, start it again:
+
+```bash
+systemctl stop midden
+cp /opt/midden/backups/midden-<stamp>.db /opt/midden/data/midden.db
+chown midden:midden /opt/midden/data/midden.db
+systemctl start midden
+```
+
+Verify a snapshot before trusting it — this was run against a real one, and it is the check that makes
+the procedure tested rather than written:
+
+```bash
+sqlite3 <snapshot> 'pragma integrity_check; pragma foreign_key_check;'
+sqlite3 <snapshot> 'select count(*) from messages;'   # compare against the live database
+sqlite3 <snapshot> 'delete from messages;'            # must fail: the triggers travel with the copy
+```
+
 ## Speech-to-text
 
 Transcription runs on this host, with no key and no third party (`decision:transcription-provider`).

@@ -433,7 +433,8 @@
 - **Decision:** The bot runs on the cheapest available VPS tier as a Docker container defined by
   `docker-compose.yml`, restarting unless stopped, with all state in one named volume. The container
   runs as an unprivileged user. Backups copy the database with SQLite's own backup API — never a
-  plain file copy of a live WAL database — and are kept off the host.
+  plain file copy of a live WAL database. Where those copies live is settled separately by
+  `decision:backup-destination`.
 - **Consequences:** Relocating between providers is copying one volume. Because the host is now
   someone else's machine, the raw log leaves the group's own hardware, which raises the value of the
   Export bundle as an independent copy. Audio is excluded from backups until retention is settled.
@@ -493,3 +494,22 @@
   untouched — deleting audio removes a Derivative's input, never a Message, and needs no migration. This
   narrows the regeneration half of `decision:transcript-as-derivative` to the window before the
   Transcript exists.
+
+<!-- @anchor decision:backup-destination refs:term:raw-log,term:derivative,term:export-bundle,term:midden -->
+### D-041 — Backups stay on the host, on a nightly timer, and the owner accepts what that does not cover
+- **Context:** `decision:deploy-target` assumed copies kept off the host. Making that automatic needs
+  either a write credential sitting on the server — the thing the deployment was designed not to have —
+  or a paid store at a provider, for a database that weighs 120 KB. The owner weighed both and declined
+  the extra moving part.
+- **Decision:** A systemd timer runs the backup script nightly and writes snapshots into `backups/`
+  beside the database, pruning anything older than thirty days. There is no automated copy off the
+  machine. Pulling those snapshots elsewhere is a manual act by the owner, on the owner's schedule, and
+  the deployment holds no credential for it. This is the owner's explicit call, recorded as such.
+- **Consequences:** This covers what actually happens often — a bad forward-only migration, a wrong
+  command, a corrupted live file — because a snapshot taken before the damage sits right there. It does
+  not cover losing the machine: an instance deleted for an unpaid card, a wiped disk or a suspended
+  account takes the database and every snapshot of it in the same motion. The residual copy in that
+  case is whatever `/export` has already delivered into the chat, which is a Derivative in Markdown and
+  cannot rebuild the database. The restore path is verified rather than assumed: a snapshot restores
+  with matching row counts and its append-only triggers intact, so a restored copy still refuses to
+  delete a Message.

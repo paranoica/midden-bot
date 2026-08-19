@@ -1,0 +1,12 @@
+[Unit]
+Description=Midden — take a backup every night
+Documentation=file:///opt/midden/docs/deploy.md
+
+[Timer]
+OnCalendar=*-*-* 03:17:00
+RandomizedDelaySec=15m
+Persistent=true
+Unit=midden-backup.service
+
+[Install]
+WantedBy=timers.target
