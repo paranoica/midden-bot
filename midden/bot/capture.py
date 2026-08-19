@@ -15,6 +15,15 @@ logger = logging.getLogger("midden.capture")
 _background: set[asyncio.Task[object]] = set()
 
 
+def _forget(task: asyncio.Task[object]) -> None:
+    _background.discard(task)
+    if task.cancelled():
+        return
+    error = task.exception()
+    if error is not None:
+        logger.warning("link enrichment failed", exc_info=error)
+
+
 def build_router() -> Router:
     router = Router(name="capture")
 
@@ -32,7 +41,7 @@ def build_router() -> Router:
         if result.message is not None and extract_urls(result.message.text):
             task = asyncio.create_task(enrich_message(repos, result.message))
             _background.add(task)
-            task.add_done_callback(_background.discard)
+            task.add_done_callback(_forget)
 
     @router.message(F.voice)
     async def handle_voice(message: Message) -> None:
