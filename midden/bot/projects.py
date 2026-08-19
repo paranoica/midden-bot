@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import asyncio
+
 from aiogram import F, Router
 from aiogram.filters import Command, CommandObject
 from aiogram.types import CallbackQuery, InlineKeyboardButton, InlineKeyboardMarkup, Message
@@ -52,7 +54,7 @@ def build_router() -> Router:
             return
 
         try:
-            result = create_project(repos, author_id, name)
+            result = await asyncio.to_thread(create_project, repos, author_id, name)
         except ProjectNameTakenError:
             await message.answer(texts.PROJECT_EXISTS.format(name=name))
             return
@@ -72,7 +74,7 @@ def build_router() -> Router:
         name = (command.args or "").strip()
         if name:
             try:
-                result = switch_by_name(repos, author_id, name)
+                result = await asyncio.to_thread(switch_by_name, repos, author_id, name)
             except UnknownProjectError:
                 await message.answer(texts.PROJECT_NOT_FOUND.format(name=name))
                 return
@@ -96,7 +98,7 @@ def build_router() -> Router:
             return
 
         try:
-            result = unarchive_by_name(repos, author_id, name)
+            result = await asyncio.to_thread(unarchive_by_name, repos, author_id, name)
         except UnknownProjectError:
             await message.answer(texts.PROJECT_NOT_FOUND.format(name=name))
             return
@@ -107,7 +109,7 @@ def build_router() -> Router:
     async def handle_pick(query: CallbackQuery, author_id: int, repos: Repositories) -> None:
         raw = (query.data or "").removeprefix(CALLBACK_PREFIX)
         try:
-            result = switch_project(repos, author_id, int(raw))
+            result = await asyncio.to_thread(switch_project, repos, author_id, int(raw))
         except ValueError, UnknownProjectError:
             await query.answer()
             return
@@ -118,7 +120,7 @@ def build_router() -> Router:
 
     @router.message(Command("archive"))
     async def handle_archive(message: Message, author_id: int, repos: Repositories) -> None:
-        project = archive_current(repos, author_id)
+        project = await asyncio.to_thread(archive_current, repos, author_id)
         if project is None:
             await message.answer(texts.NO_PROJECTS)
             return

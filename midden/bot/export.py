@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import asyncio
+
 from aiogram import Router
 from aiogram.filters import Command
 from aiogram.types import BufferedInputFile, Message
@@ -23,7 +25,7 @@ def build_router() -> Router:
             await message.answer(texts.NO_CURRENT_PROJECT)
             return
 
-        result = export_project(repos, project, config.export_dir)
+        result = await asyncio.to_thread(export_project, repos, project, config.export_dir)
         await message.answer_document(
             BufferedInputFile(result.bundle.log.encode("utf-8"), filename="log.md"),
             caption=texts.EXPORT_READY.format(

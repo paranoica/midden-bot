@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import asyncio
+
 from aiogram import Router
 from aiogram.filters import Command, CommandObject
 from aiogram.types import Message
@@ -44,7 +46,9 @@ def build_router() -> Router:
             await message.answer(texts.NO_CURRENT_PROJECT)
             return
 
-        recent = repos.messages.recent(project.id, parse_count(command.args or ""))
+        recent = await asyncio.to_thread(
+            repos.messages.recent, project.id, parse_count(command.args or "")
+        )
         if not recent:
             await message.answer(texts.LOG_EMPTY)
             return
@@ -70,7 +74,7 @@ def build_router() -> Router:
             await message.answer(texts.FIND_NOTHING.format(needle=""))
             return
 
-        found = repos.messages.search(project.id, needle)
+        found = await asyncio.to_thread(repos.messages.search, project.id, needle)
         if not found:
             await message.answer(texts.FIND_NOTHING.format(needle=needle))
             return
@@ -89,7 +93,7 @@ def build_router() -> Router:
             await message.answer(texts.NO_CURRENT_PROJECT)
             return
 
-        result = undo_last(repos, project.id, author_id)
+        result = await asyncio.to_thread(undo_last, repos, project.id, author_id)
         if result.message is None:
             await message.answer(texts.UNDO_NOTHING)
             return

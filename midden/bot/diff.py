@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import asyncio
+
 from aiogram import Router
 from aiogram.filters import Command
 from aiogram.types import Message
@@ -21,7 +23,7 @@ def build_router() -> Router:
             await message.answer(texts.NO_CURRENT_PROJECT)
             return
 
-        result = diff_latest(repos, project.id)
+        result = await asyncio.to_thread(diff_latest, repos, project.id)
         if result.not_enough_versions:
             await message.answer(texts.NOT_ENOUGH_VERSIONS)
             return

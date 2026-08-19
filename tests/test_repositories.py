@@ -150,15 +150,30 @@ def test_search_matches_cyrillic_case_insensitively_through_the_index(
     assert messages.search(project.id, "робот") == []
 
 
-@pytest.mark.parametrize("needle", ["100%", "a_b", "back\\slash"])
-def test_search_treats_wildcards_as_literal_text(
+@pytest.mark.parametrize("needle", ['кавычка" внутри', "звёздочка*", "минус-слово", "  "])
+def test_search_never_lets_punctuation_become_query_syntax(
     projects: ProjectRepository, messages: MessageRepository, needle: str
 ) -> None:
     project = projects.create("midden")
-    messages.add(project.id, "мито", 111, f"строка с {needle} внутри")
-    messages.add(project.id, "мито", 111, "совсем другая строка")
+    messages.add(project.id, "мито", 111, "обычная запись без ничего особенного")
 
-    found = messages.search(project.id, needle)
+    assert messages.search(project.id, needle) == []
 
-    assert len(found) == 1
-    assert needle in found[0].text
+
+def test_search_matches_by_prefix(projects: ProjectRepository, messages: MessageRepository) -> None:
+    project = projects.create("midden")
+    messages.add(project.id, "мито", 111, "нужен агент для идей")
+
+    assert len(messages.search(project.id, "аген")) == 1
+    assert messages.search(project.id, "гент") == []
+
+
+def test_search_is_scoped_to_the_project(
+    projects: ProjectRepository, messages: MessageRepository
+) -> None:
+    first = projects.create("first")
+    second = projects.create("second")
+    messages.add(first.id, "мито", 111, "общее слово тут")
+    messages.add(second.id, "мито", 111, "общее слово там")
+
+    assert [m.text for m in messages.search(first.id, "общее")] == ["общее слово тут"]

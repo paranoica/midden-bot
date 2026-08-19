@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import re
 import sqlite3
 from collections.abc import Sequence
 from dataclasses import dataclass
@@ -112,6 +113,14 @@ class PendingCapture:
     source: MessageSource
     raw_audio_path: str | None
     ts: str
+
+
+def fts_query(needle: str) -> str:
+    """Build a prefix MATCH query, quoting each token so punctuation cannot become syntax."""
+    tokens = [token for token in re.split(r"\W+", needle, flags=re.UNICODE) if token]
+    if not tokens:
+        return ""
+    return " ".join(f'"{token}"*' for token in tokens)
 
 
 def utc_now() -> str:
@@ -338,16 +347,15 @@ class MessageRepository:
         return [_message(row) for row in reversed(rows)]
 
     def search(self, project_id: int, needle: str) -> list[Message]:
-        pattern = (
-            "%"
-            + needle.casefold().replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
-            + "%"
-        )
+        query = fts_query(needle)
+        if not query:
+            return []
+
         with self.database.connect() as connection:
             rows = connection.execute(
-                "SELECT * FROM messages WHERE project_id = ? AND hidden = 0 "
-                "AND text_folded LIKE ? ESCAPE '\\' ORDER BY id",
-                (project_id, pattern),
+                "SELECT m.* FROM messages m JOIN messages_fts f ON f.rowid = m.id "
+                "WHERE messages_fts MATCH ? AND m.project_id = ? AND m.hidden = 0 ORDER BY m.id",
+                (query, project_id),
             ).fetchall()
         return [_message(row) for row in rows]
 

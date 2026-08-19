@@ -31,7 +31,7 @@ def build_router() -> Router:
     async def handle_capture(
         message: Message, author: str, author_id: int, repos: Repositories
     ) -> None:
-        result = capture_text(repos, user_id=author_id, author=author, text=message.text or "")
+        result = await asyncio.to_thread(capture_text, repos, author_id, author, message.text or "")
         if result.held:
             await message.answer(texts.NO_CURRENT_PROJECT)
             return
