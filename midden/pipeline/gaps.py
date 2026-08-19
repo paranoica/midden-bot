@@ -1,0 +1,54 @@
+from __future__ import annotations
+
+from collections.abc import Mapping
+from dataclasses import dataclass
+from datetime import datetime
+
+from midden.bot.deps import Repositories
+from midden.db.repositories import Project
+from midden.llm.base import PromptKind, Tier
+from midden.llm.manual import CallContext
+from midden.llm.registry import DriverRegistry
+from midden.pipeline.compaction import compact_pending_weeks
+from midden.prompts.gaps import build_gaps_prompt
+
+
+@dataclass(frozen=True, slots=True)
+class GapsResult:
+    body: str | None
+    empty: bool
+
+
+async def find_gaps(
+    repositories: Repositories,
+    registry: DriverRegistry,
+    project: Project,
+    requester_id: int,
+    terms: Mapping[str, str] | None = None,
+    now: datetime | None = None,
+) -> GapsResult:
+    if repositories.messages.max_id(project.id) == 0:
+        return GapsResult(body=None, empty=True)
+
+    await compact_pending_weeks(repositories, registry, project, requester_id, now=now, terms=terms)
+
+    compacts = repositories.compacts.for_project(project.id)
+    tail_from = repositories.compacts.highest_covered_message(project.id)
+    messages = repositories.messages.raw_log(project.id, after_id=tail_from)
+
+    prompt, pin = build_gaps_prompt(
+        project=project,
+        compacts=[compact.body for compact in compacts],
+        messages=messages,
+        transcripts={},
+        terms=terms or {},
+        compact_ids=[compact.id for compact in compacts],
+    )
+    context = CallContext(
+        requester_id=requester_id,
+        kind=PromptKind.GAPS,
+        project_id=project.id,
+        pin=pin,
+    )
+    driver = registry.for_tier(Tier.ANALYTIC, context)
+    return GapsResult(body=await driver.complete(prompt), empty=False)
