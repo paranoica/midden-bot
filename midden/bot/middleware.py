@@ -4,10 +4,11 @@ from collections.abc import Awaitable, Callable
 from typing import Any
 
 from aiogram import BaseMiddleware
-from aiogram.types import TelegramObject, User
+from aiogram.types import Chat, TelegramObject, User
 
 from midden.config import Config
 
+PRIVATE_CHAT = "private"
 AUTHOR_KEY = "author"
 AUTHOR_ID_KEY = "author_id"
 
@@ -22,6 +23,10 @@ class WhitelistMiddleware(BaseMiddleware):
         event: TelegramObject,
         data: dict[str, Any],
     ) -> Any:
+        chat = data.get("event_chat")
+        if isinstance(chat, Chat) and chat.type != PRIVATE_CHAT:
+            return None
+
         user = data.get("event_from_user")
         if not isinstance(user, User):
             return None

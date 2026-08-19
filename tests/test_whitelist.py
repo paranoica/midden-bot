@@ -68,3 +68,38 @@ async def test_update_without_a_user_is_ignored(middleware: WhitelistMiddleware)
 
     assert result is None
     assert handler.calls == []
+
+
+def _group_message(user_id: int) -> Message:
+    return Message(
+        message_id=1,
+        date=datetime(2026, 8, 19, tzinfo=UTC),
+        chat=Chat(id=-100123, type="supergroup"),
+        from_user=User(id=user_id, is_bot=False, first_name="someone"),
+        text="идея",
+    )
+
+
+async def test_a_group_chat_is_ignored_even_for_a_whitelisted_user(
+    middleware: WhitelistMiddleware,
+) -> None:
+    handler = HandlerSpy()
+    event = _group_message(111)
+
+    result = await middleware(
+        handler, event, {"event_from_user": event.from_user, "event_chat": event.chat}
+    )
+
+    assert result is None
+    assert handler.calls == []
+
+
+async def test_a_private_chat_still_passes(middleware: WhitelistMiddleware) -> None:
+    handler = HandlerSpy()
+    event = _message(111)
+
+    result = await middleware(
+        handler, event, {"event_from_user": event.from_user, "event_chat": event.chat}
+    )
+
+    assert result == "handled"
