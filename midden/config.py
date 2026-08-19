@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import os
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from enum import StrEnum
 from pathlib import Path
 
@@ -21,6 +21,9 @@ ENV_FIXTURES_DIR = "MIDDEN_FIXTURES_DIR"
 ENV_MANUAL_MODEL = "MIDDEN_MANUAL_MODEL"
 ENV_EXPORT_DIR = "MIDDEN_EXPORT_DIR"
 ENV_PROXY = "MIDDEN_PROXY"
+ENV_API_KEY = "MIDDEN_API_KEY"
+ENV_API_BASE_URL = "MIDDEN_API_BASE_URL"
+ENV_MAX_TOKENS = "MIDDEN_MAX_TOKENS"
 
 REQUIRED_VARS: tuple[str, ...] = (ENV_BOT_TOKEN, ENV_AUTHORS)
 OPTIONAL_VARS: tuple[str, ...] = (
@@ -35,6 +38,9 @@ OPTIONAL_VARS: tuple[str, ...] = (
     ENV_MANUAL_MODEL,
     ENV_EXPORT_DIR,
     ENV_PROXY,
+    ENV_API_KEY,
+    ENV_API_BASE_URL,
+    ENV_MAX_TOKENS,
 )
 KNOWN_VARS: tuple[str, ...] = REQUIRED_VARS + OPTIONAL_VARS
 
@@ -43,6 +49,8 @@ DEFAULT_PROMPTS_DIR = Path("prompts")
 DEFAULT_AUDIO_DIR = Path("audio")
 DEFAULT_FIXTURES_DIR = Path("fixtures")
 DEFAULT_EXPORT_DIR = Path("projects")
+DEFAULT_API_BASE_URL = "https://api.anthropic.com"
+DEFAULT_MAX_TOKENS = 32000
 
 
 class ConfigError(RuntimeError):
@@ -58,7 +66,7 @@ class DriverKind(StrEnum):
 
 @dataclass(frozen=True, slots=True)
 class Config:
-    bot_token: str
+    bot_token: str = field(repr=False)
     authors: Mapping[int, str]
     operator_id: int
     driver: DriverKind
@@ -66,6 +74,9 @@ class Config:
     model_cheap: str | None
     manual_model: str
     proxy: str | None
+    api_key: str | None = field(repr=False)
+    api_base_url: str
+    max_tokens: int
     db_path: Path
     prompts_dir: Path
     audio_dir: Path
@@ -144,6 +155,19 @@ def _optional(env: Mapping[str, str], name: str) -> str | None:
     return value or None
 
 
+def _max_tokens(env: Mapping[str, str]) -> int:
+    raw = env.get(ENV_MAX_TOKENS, "").strip()
+    if not raw:
+        return DEFAULT_MAX_TOKENS
+    try:
+        ceiling = int(raw)
+    except ValueError as error:
+        raise ConfigError(f"{ENV_MAX_TOKENS} must be a positive integer") from error
+    if ceiling <= 0:
+        raise ConfigError(f"{ENV_MAX_TOKENS} must be a positive integer")
+    return ceiling
+
+
 def load_config(env: Mapping[str, str] | None = None) -> Config:
     if env is None:
         load_dotenv()
@@ -160,6 +184,9 @@ def load_config(env: Mapping[str, str] | None = None) -> Config:
         model_cheap=_optional(env, ENV_MODEL_CHEAP),
         manual_model=_optional(env, ENV_MANUAL_MODEL) or "manual",
         proxy=_optional(env, ENV_PROXY),
+        api_key=_optional(env, ENV_API_KEY),
+        api_base_url=_optional(env, ENV_API_BASE_URL) or DEFAULT_API_BASE_URL,
+        max_tokens=_max_tokens(env),
         db_path=_path(env, ENV_DB_PATH, DEFAULT_DB_PATH),
         prompts_dir=_path(env, ENV_PROMPTS_DIR, DEFAULT_PROMPTS_DIR),
         audio_dir=_path(env, ENV_AUDIO_DIR, DEFAULT_AUDIO_DIR),
@@ -168,4 +195,6 @@ def load_config(env: Mapping[str, str] | None = None) -> Config:
     )
     if driver is DriverKind.PROVIDER and not config.model_analytic:
         raise ConfigError(f"{ENV_MODEL_ANALYTIC} is required when {ENV_LLM_DRIVER} is provider")
+    if driver is DriverKind.PROVIDER and not config.api_key:
+        raise ConfigError(f"{ENV_API_KEY} is required when {ENV_LLM_DRIVER} is provider")
     return config

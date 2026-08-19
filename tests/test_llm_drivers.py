@@ -1,23 +1,32 @@
 from __future__ import annotations
 
 import ast
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
 
 from midden.config import (
+    ENV_API_KEY,
     ENV_AUTHORS,
     ENV_BOT_TOKEN,
     ENV_LLM_DRIVER,
     ENV_MODEL_ANALYTIC,
     load_config,
 )
-from midden.llm.base import LLM, PromptKind, Tier
+from midden.llm.base import LLM, LLMError, PromptKind, Tier
 from midden.llm.fake import FakeLLM
 from midden.llm.prompt_meta import header
+from midden.llm.provider import ProviderLLM
 from midden.llm.registry import DriverRegistry
 
 BASE_ENV = {ENV_BOT_TOKEN: "1:token", ENV_AUTHORS: "111:alpha"}
+PROVIDER_ENV = {
+    **BASE_ENV,
+    ENV_LLM_DRIVER: "provider",
+    ENV_MODEL_ANALYTIC: "strong",
+    ENV_API_KEY: "key-placeholder",
+}
 REPO_ROOT = Path(__file__).resolve().parent.parent
 PROVIDER_MODULES = {"anthropic", "openai", "google", "cohere", "mistralai", "ollama", "httpx"}
 
@@ -69,11 +78,20 @@ def test_tiers_are_configured_independently() -> None:
     assert registry.model_for(Tier.CHEAP) == "strong-model"
 
 
-def test_unimplemented_driver_fails_loudly_rather_than_falling_back() -> None:
-    config = load_config({**BASE_ENV, ENV_LLM_DRIVER: "provider", ENV_MODEL_ANALYTIC: "strong"})
+def test_the_provider_kind_builds_the_provider_driver() -> None:
+    config = load_config(PROVIDER_ENV)
     registry = DriverRegistry(config)
 
-    with pytest.raises(Exception, match="not implemented"):
+    driver = registry.for_tier(Tier.ANALYTIC)
+
+    assert isinstance(driver, ProviderLLM)
+    assert driver.model == "strong"
+
+
+def test_a_provider_without_a_key_fails_loudly_rather_than_falling_back() -> None:
+    registry = DriverRegistry(replace(load_config(PROVIDER_ENV), api_key=None))
+
+    with pytest.raises(LLMError, match="api key"):
         registry.for_tier(Tier.ANALYTIC)
 
 

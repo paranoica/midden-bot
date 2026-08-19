@@ -8,6 +8,7 @@ from midden.bot import texts
 from midden.bot.delivery import deliver, deliver_to
 from midden.bot.deps import Repositories
 from midden.config import Config
+from midden.llm.base import LLMError
 from midden.llm.manual import ManualPending
 from midden.llm.registry import DriverRegistry
 from midden.pipeline.views import produce_view
@@ -39,6 +40,9 @@ def build_router() -> Router:
 
         try:
             result = await produce_view(repos, registry, project, view, requester_id=author_id)
+        except LLMError as error:
+            await message.answer(texts.MODEL_FAILED.format(reason=error))
+            return
         except ManualPending as pending:
             await message.answer(
                 texts.MANUAL_PENDING.format(seq=pending.request.seq, path=pending.path)

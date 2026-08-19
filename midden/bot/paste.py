@@ -10,6 +10,7 @@ from midden.bot import texts
 from midden.bot.delivery import deliver_to
 from midden.bot.deps import Repositories
 from midden.config import Config
+from midden.llm.base import LLMError
 from midden.llm.fixtures import FixtureStore
 from midden.llm.manual import ManualPending
 from midden.llm.registry import DriverRegistry
@@ -62,6 +63,9 @@ def build_router() -> Router:
 
         try:
             result = await rerun(repos, registry, answered)
+        except LLMError as error:
+            await message.answer(texts.MODEL_FAILED.format(reason=error))
+            return
         except ManualPending as pending:
             await message.answer(texts.NEXT_PROMPT_WAITING.format(seq=pending.request.seq))
             return

@@ -6,6 +6,7 @@ from midden.llm.base import LLM, LLMError, Tier
 from midden.llm.fake import FakeLLM
 from midden.llm.fixtures import FixtureStore
 from midden.llm.manual import CallContext, ManualLLM
+from midden.llm.provider import ProviderLLM
 from midden.llm.replay import ReplayLLM
 
 
@@ -51,5 +52,18 @@ class DriverRegistry:
             return FakeLLM(model=f"fake:{tier.value}")
         if self.config.driver is DriverKind.REPLAY:
             return ReplayLLM(FixtureStore(self.config.fixtures_dir), model=self.model_for(tier))
+        if self.config.driver is DriverKind.PROVIDER:
+            return self._provider(tier)
 
         raise LLMError(f"driver {self.config.driver.value} is not implemented yet")
+
+    def _provider(self, tier: Tier) -> LLM:
+        if self.config.api_key is None:
+            raise LLMError("the provider driver needs an api key")
+
+        return ProviderLLM(
+            model=self.model_for(tier),
+            api_key=self.config.api_key,
+            base_url=self.config.api_base_url,
+            max_tokens=self.config.max_tokens,
+        )
