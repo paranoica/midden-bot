@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from unittest.mock import patch
+
 import pytest
 
 from midden.bot.deps import Repositories
@@ -132,7 +134,27 @@ def test_non_public_addresses_are_refused(url: str) -> None:
 
 
 def test_a_public_address_passes() -> None:
-    assert ensure_public("https://example.com/x") == "https://example.com/x"
+    with patch("midden.pipeline.links.socket.getaddrinfo") as resolve:
+        resolve.return_value = [(2, 1, 6, "", ("93.184.216.34", 0))]
+
+        assert ensure_public("https://example.invalid/x") == "https://example.invalid/x"
+
+
+def test_a_host_resolving_to_a_private_address_is_refused() -> None:
+    with (
+        patch("midden.pipeline.links.socket.getaddrinfo") as resolve,
+        pytest.raises(UnsafeUrlError),
+    ):
+        resolve.return_value = [(2, 1, 6, "", ("10.0.0.7", 0))]
+        ensure_public("https://rebind.invalid/x")
+
+
+def test_a_host_that_does_not_resolve_is_refused() -> None:
+    with (
+        patch("midden.pipeline.links.socket.getaddrinfo", side_effect=OSError("nxdomain")),
+        pytest.raises(UnsafeUrlError, match="cannot resolve"),
+    ):
+        ensure_public("https://nowhere.invalid/x")
 
 
 def test_a_url_without_a_host_is_refused() -> None:
