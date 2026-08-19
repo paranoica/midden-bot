@@ -108,3 +108,22 @@ async def test_undo_still_works_for_the_tail_after_the_last_compact(
     assert result.hidden is True
     assert result.message is not None
     assert result.message.text == "свежее"
+
+
+async def test_undo_window_uses_the_last_compact_boundary_not_id_ranges(
+    repositories: Repositories,
+) -> None:
+    project = create_project(repositories, ALPHA, "midden").project
+    repositories.messages.add(project.id, "мито", ALPHA, "старое", ts="2026-08-03T10:00:00+00:00")
+    registry = DriverRegistry(CONFIG)
+    await compact_pending_weeks(repositories, registry, project, ALPHA, now=NOW)
+
+    late = repositories.messages.add(
+        project.id, "мито", ALPHA, "досланное задним числом", ts="2026-08-04T10:00:00+00:00"
+    )
+
+    result = undo_last(repositories, project.id, ALPHA)
+
+    assert result.message is not None
+    assert result.message.id == late.id
+    assert result.hidden is True

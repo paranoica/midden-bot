@@ -18,9 +18,11 @@ def undo_last(repositories: Repositories, project_id: int, author_id: int) -> Un
     if message is None:
         return UndoResult(message=None, hidden=False, blocked_period=None)
 
-    for compact in repositories.compacts.for_project(project_id):
-        if compact.msg_id_from <= message.id <= compact.msg_id_to:
-            return UndoResult(message=message, hidden=False, blocked_period=compact.period_start)
+    covered = repositories.compacts.highest_covered_message(project_id)
+    if message.id <= covered:
+        compacts = repositories.compacts.for_project(project_id)
+        period = compacts[-1].period_start if compacts else ""
+        return UndoResult(message=message, hidden=False, blocked_period=period)
 
     repositories.messages.hide(message.id)
     return UndoResult(message=message, hidden=True, blocked_period=None)
