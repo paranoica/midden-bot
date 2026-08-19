@@ -15,6 +15,7 @@ class CallContext:
     kind: PromptKind
     project_id: int | None = None
     pin: InputPin | None = None
+    variant: str = ""
 
 
 class ManualPending(Exception):
@@ -62,7 +63,7 @@ class ManualLLM:
         request = self.requests.add(
             requester_id=self.context.requester_id,
             project_id=self.context.project_id,
-            kind=self.context.kind.value,
+            kind=self._kind_value(),
             tier=self.tier.value,
             prompt=prompt,
             prompt_hash=digest,
@@ -70,6 +71,11 @@ class ManualLLM:
             pin_compact_ids=pin.encode() if pin else "[]",
         )
         raise ManualPending(request, self._write(request.seq, prompt))
+
+    def _kind_value(self) -> str:
+        if self.context.variant:
+            return f"{self.context.kind.value}:{self.context.variant}"
+        return self.context.kind.value
 
     def _write(self, seq: int, prompt: str) -> Path:
         self.prompts_dir.mkdir(parents=True, exist_ok=True)

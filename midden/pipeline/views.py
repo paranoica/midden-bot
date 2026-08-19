@@ -28,6 +28,7 @@ async def produce_view(
     requester_id: int,
     terms: Mapping[str, str] | None = None,
     now: datetime | None = None,
+    up_to_id: int | None = None,
 ) -> ViewResult:
     if repositories.messages.max_id(project.id) == 0:
         return ViewResult(body=None, empty=True)
@@ -42,7 +43,7 @@ async def produce_view(
 
     compacts = repositories.compacts.for_project(project.id)
     tail_from = repositories.compacts.highest_covered_message(project.id)
-    messages = repositories.messages.raw_log(project.id, after_id=tail_from)
+    messages = repositories.messages.raw_log(project.id, after_id=tail_from, up_to_id=up_to_id)
 
     prompt, pin = build_view_prompt(
         view=view,
@@ -58,6 +59,7 @@ async def produce_view(
         kind=PromptKind.VIEW,
         project_id=project.id,
         pin=pin,
+        variant=view.value,
     )
     driver = registry.for_tier(Tier.ANALYTIC, context)
     return ViewResult(body=await driver.complete(prompt), empty=False)

@@ -27,6 +27,7 @@ async def find_gaps(
     requester_id: int,
     terms: Mapping[str, str] | None = None,
     now: datetime | None = None,
+    up_to_id: int | None = None,
 ) -> GapsResult:
     if repositories.messages.max_id(project.id) == 0:
         return GapsResult(body=None, empty=True)
@@ -40,7 +41,7 @@ async def find_gaps(
 
     compacts = repositories.compacts.for_project(project.id)
     tail_from = repositories.compacts.highest_covered_message(project.id)
-    messages = repositories.messages.raw_log(project.id, after_id=tail_from)
+    messages = repositories.messages.raw_log(project.id, after_id=tail_from, up_to_id=up_to_id)
 
     prompt, pin = build_gaps_prompt(
         project=project,

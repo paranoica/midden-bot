@@ -66,14 +66,15 @@ def build_router() -> Router:
             return
 
         if result.body is None or message.bot is None:
+            await message.answer(texts.PASTE_STEP_DONE.format(seq=seq))
             return
 
         await deliver_to(
             message.bot,
             result.requester_id,
             result.body,
-            filename=f"{result.project_name}-summary.md",
-            caption=texts.SUMMARY_AS_FILE.format(name=result.project_name),
+            filename=f"{result.project_name}-{result.kind.replace(':', '-')}.md",
+            caption=texts.RESULT_AS_FILE.format(name=result.project_name),
         )
 
     return router

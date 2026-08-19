@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from datetime import UTC, datetime
 from pathlib import Path
 
 import pytest
@@ -160,3 +161,62 @@ async def test_pending_request_survives_a_restart(
     assert restored is not None
     assert restored.status == "pending"
     assert restarted.config.driver.value == "manual"
+
+
+async def test_every_prompt_kind_can_be_rerun(
+    repositories: Repositories, manual_registry: DriverRegistry
+) -> None:
+    from midden.llm.base import PromptKind
+    from midden.pipeline.rerun import rerunner_for
+
+    for kind in PromptKind:
+        assert rerunner_for(kind.value) is not None, f"{kind.value} has no rerunner"
+    assert rerunner_for("view:pitch") is not None
+    assert rerunner_for("nonsense") is None
+
+
+async def test_a_compact_pending_advances_instead_of_dead_ending(
+    repositories: Repositories, manual_registry: DriverRegistry
+) -> None:
+    project = create_project(repositories, ALPHA, "midden").project
+    repositories.messages.add(
+        project.id, "мито", ALPHA, "старая неделя", ts="2026-08-03T10:00:00+00:00"
+    )
+    repositories.messages.add(project.id, "мито", ALPHA, "хвост", ts="2026-08-18T10:00:00+00:00")
+    now = datetime(2026, 8, 19, tzinfo=UTC)
+
+    with pytest.raises(ManualPending) as raised:
+        await produce_summary(repositories, manual_registry, project, requester_id=ALPHA, now=now)
+    request = raised.value.request
+    assert request.kind == "compact"
+
+    repositories.manual.answer(request.seq, "слепок недели", "sonnet-class")
+    answered = repositories.manual.get(request.seq)
+    assert answered is not None
+
+    with pytest.raises(ManualPending) as next_pending:
+        await rerun(repositories, manual_registry, answered)
+
+    assert repositories.compacts.for_project(project.id) != []
+    assert next_pending.value.request.seq != request.seq
+
+
+async def test_gaps_rerun_is_pinned_against_later_captures(
+    repositories: Repositories, manual_registry: DriverRegistry
+) -> None:
+    from midden.pipeline.gaps import find_gaps
+
+    project = create_project(repositories, ALPHA, "midden").project
+    capture_text(repositories, ALPHA, "мито", "первая мысль")
+
+    with pytest.raises(ManualPending) as raised:
+        await find_gaps(repositories, manual_registry, project, requester_id=ALPHA)
+    request = raised.value.request
+    repositories.manual.answer(request.seq, "нестыковок нет", "sonnet-class")
+
+    capture_text(repositories, BETA, "клоун", "мысль, пришедшая пока ждали")
+    answered = repositories.manual.get(request.seq)
+    assert answered is not None
+    result = await rerun(repositories, manual_registry, answered)
+
+    assert result.body == "нестыковок нет"
