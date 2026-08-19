@@ -22,13 +22,18 @@ from midden.pipeline.projects import (
 CALLBACK_PREFIX = "use:"
 
 
-def _picker(repos: Repositories) -> InlineKeyboardMarkup | None:
+def _picker(repos: Repositories, current_id: int | None) -> InlineKeyboardMarkup | None:
     projects = repos.projects.list_active()
     if not projects:
         return None
 
     rows = [
-        [InlineKeyboardButton(text=project.name, callback_data=f"{CALLBACK_PREFIX}{project.id}")]
+        [
+            InlineKeyboardButton(
+                text=f"• {project.name}" if project.id == current_id else project.name,
+                callback_data=f"{CALLBACK_PREFIX}{project.id}",
+            )
+        ]
         for project in projects
     ]
     return InlineKeyboardMarkup(inline_keyboard=rows)
@@ -81,12 +86,19 @@ def build_router() -> Router:
             await message.answer(_switched_text(result.project.name, result.filed))
             return
 
-        keyboard = _picker(repos)
+        current_id = repos.current.get(author_id)
+        keyboard = _picker(repos, current_id)
         if keyboard is None:
             await message.answer(texts.NO_PROJECTS)
             return
 
-        await message.answer(texts.PICK_PROJECT, reply_markup=keyboard)
+        current = repos.projects.get(current_id) if current_id is not None else None
+        prompt = (
+            texts.PICK_PROJECT_CURRENT.format(name=current.name)
+            if current is not None
+            else texts.PICK_PROJECT
+        )
+        await message.answer(prompt, reply_markup=keyboard)
 
     @router.message(Command("unarchive"))
     async def handle_unarchive(
