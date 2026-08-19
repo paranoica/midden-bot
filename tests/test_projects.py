@@ -1,0 +1,93 @@
+from __future__ import annotations
+
+import pytest
+
+from midden.bot.deps import Repositories
+from midden.pipeline.capture import capture_text
+from midden.pipeline.projects import (
+    ProjectNameTakenError,
+    UnknownProjectError,
+    archive_current,
+    create_project,
+    switch_project,
+)
+
+ALPHA = 111
+BETA = 222
+
+
+def test_new_project_becomes_the_creators_current_project(repositories: Repositories) -> None:
+    result = create_project(repositories, ALPHA, "Мидден")
+
+    assert result.project.name == "Мидден"
+    assert repositories.current.get(ALPHA) == result.project.id
+
+
+def test_new_project_does_not_touch_another_users_pointer(repositories: Repositories) -> None:
+    first = create_project(repositories, ALPHA, "first").project
+    create_project(repositories, BETA, "second")
+
+    assert repositories.current.get(ALPHA) == first.id
+
+
+def test_duplicate_name_is_refused_ignoring_case(repositories: Repositories) -> None:
+    create_project(repositories, ALPHA, "Мидден")
+
+    with pytest.raises(ProjectNameTakenError):
+        create_project(repositories, BETA, "МИДДЕН")
+
+
+def test_blank_name_is_refused(repositories: Repositories) -> None:
+    with pytest.raises(ValueError, match="empty"):
+        create_project(repositories, ALPHA, "   ")
+
+
+def test_project_name_is_stored_trimmed(repositories: Repositories) -> None:
+    result = create_project(repositories, ALPHA, "  midden  ")
+
+    assert result.project.name == "midden"
+
+
+def test_switching_to_an_unknown_project_is_refused(repositories: Repositories) -> None:
+    with pytest.raises(UnknownProjectError):
+        switch_project(repositories, ALPHA, 999)
+
+
+def test_archiving_hides_the_project_from_the_picker_but_keeps_everything(
+    repositories: Repositories,
+) -> None:
+    project = create_project(repositories, ALPHA, "dead end").project
+    capture_text(repositories, ALPHA, "alpha", "мысль, которая никуда не пошла")
+
+    archived = archive_current(repositories, ALPHA)
+
+    assert archived is not None
+    assert repositories.projects.list_active() == []
+    assert repositories.projects.get(project.id) is not None
+    assert len(repositories.messages.raw_log(project.id)) == 1
+
+
+def test_archiving_clears_the_pointer_so_later_thoughts_are_held(
+    repositories: Repositories,
+) -> None:
+    create_project(repositories, ALPHA, "dead end")
+    archive_current(repositories, ALPHA)
+
+    result = capture_text(repositories, ALPHA, "alpha", "новая мысль")
+
+    assert result.held is True
+
+
+def test_archiving_without_a_current_project_is_a_no_op(repositories: Repositories) -> None:
+    assert archive_current(repositories, ALPHA) is None
+
+
+def test_switching_back_to_an_archived_project_by_id_still_works(
+    repositories: Repositories,
+) -> None:
+    project = create_project(repositories, ALPHA, "dead end").project
+    archive_current(repositories, ALPHA)
+
+    result = switch_project(repositories, ALPHA, project.id)
+
+    assert result.project.id == project.id
