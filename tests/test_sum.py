@@ -1,15 +1,22 @@
 from __future__ import annotations
 
-import pytest
+from typing import cast
 
-from midden.bot.delivery import TELEGRAM_MESSAGE_LIMIT, fits_in_a_message
+import pytest
+from aiogram.types import Message
+
+from midden.bot.delivery import (
+    TELEGRAM_MESSAGE_LIMIT,
+    deliver_with_preview,
+    fits_in_a_message,
+)
 from midden.bot.deps import Repositories
 from midden.config import ENV_AUTHORS, ENV_BOT_TOKEN, load_config
 from midden.llm.base import Tier
 from midden.llm.registry import DriverRegistry
 from midden.pipeline.capture import capture_text
 from midden.pipeline.projects import create_project
-from midden.pipeline.summary import produce_summary
+from midden.pipeline.summary import NO_PREVIEW, contradictions_preview, produce_summary
 
 ALPHA = 111
 CONFIG = load_config({ENV_BOT_TOKEN: "1:token", ENV_AUTHORS: "111:мито,222:клоун"})
@@ -98,3 +105,56 @@ def test_long_output_is_delivered_as_a_file_not_truncated() -> None:
 
     assert fits_in_a_message(short) is True
     assert fits_in_a_message(long) is False
+
+
+SUMMARY_WITH_CONTRADICTIONS = """## 1. Суть
+сервис отчётов по складу
+
+## 8. Противоречия и нестыковки
+[мито] 5 марта: «крутим на своём железе». [клоун] 11 мая: «бюджет 200 баксов на облако».
+
+## 9. Что отбросили и почему
+мобильное приложение — телеги хватает"""
+
+
+def test_preview_pulls_only_the_contradictions_section() -> None:
+    preview = contradictions_preview(SUMMARY_WITH_CONTRADICTIONS)
+
+    assert preview.startswith("## 8.")
+    assert "своём железе" in preview
+    assert "сервис отчётов" not in preview
+    assert "мобильное приложение" not in preview
+
+
+@pytest.mark.parametrize(
+    "body",
+    ["## 1. Суть\nбез восьмого раздела", "## 8. Противоречия\n", "", "сплошной текст без разделов"],
+)
+def test_preview_falls_back_when_section_eight_is_missing_or_empty(body: str) -> None:
+    assert contradictions_preview(body) == NO_PREVIEW
+
+
+def test_preview_never_loses_the_full_document() -> None:
+    preview = contradictions_preview(SUMMARY_WITH_CONTRADICTIONS)
+
+    assert len(preview) < len(SUMMARY_WITH_CONTRADICTIONS)
+    assert SUMMARY_WITH_CONTRADICTIONS.startswith("## 1.")
+
+
+async def test_delivery_sends_the_document_even_when_the_preview_is_blank() -> None:
+    sent: list[str] = []
+    documents: list[str] = []
+
+    class FakeMessage:
+        async def answer(self, text: str) -> None:
+            sent.append(text)
+
+        async def answer_document(self, document: object, caption: str) -> None:
+            documents.append(f"{caption}:{type(document).__name__}")
+
+    await deliver_with_preview(
+        cast(Message, FakeMessage()), "полный текст", "x.md", "подпись", preview="   "
+    )
+
+    assert sent == []
+    assert documents == ["подпись:BufferedInputFile"]

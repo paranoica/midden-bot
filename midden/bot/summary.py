@@ -5,7 +5,7 @@ from aiogram.filters import Command
 from aiogram.types import Message
 
 from midden.bot import texts
-from midden.bot.delivery import deliver, deliver_to
+from midden.bot.delivery import deliver_to, deliver_with_preview
 from midden.bot.deps import Repositories
 from midden.bot.failures import failure_text
 from midden.bot.progress import Progress, typing
@@ -13,7 +13,7 @@ from midden.config import Config
 from midden.llm.base import LLMError
 from midden.llm.manual import ManualPending
 from midden.llm.registry import DriverRegistry
-from midden.pipeline.summary import produce_summary
+from midden.pipeline.summary import contradictions_preview, produce_summary
 from midden.research.base import Researcher
 
 
@@ -72,11 +72,12 @@ def build_router() -> Router:
             await message.answer(texts.EMPTY_LOG.format(name=project.name))
             return
 
-        await deliver(
+        await deliver_with_preview(
             message,
             result.summary.body,
             filename=f"{project.name}-summary.md",
             caption=texts.SUMMARY_AS_FILE.format(name=project.name),
+            preview=contradictions_preview(result.summary.body),
         )
 
     return router

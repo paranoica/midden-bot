@@ -64,6 +64,18 @@ async def deliver(message: Message, text: str, filename: str, caption: str) -> N
     await message.answer_document(document, caption=caption)
 
 
+async def deliver_with_preview(
+    message: Message, text: str, filename: str, caption: str, preview: str
+) -> None:
+    """Always hand over the document, and put the part worth reading now into the chat."""
+    for part in split_for_messages(preview):
+        if part.strip():
+            await message.answer(part)
+
+    document = BufferedInputFile(text.encode("utf-8"), filename=filename)
+    await message.answer_document(document, caption=caption)
+
+
 async def announce(bot: Bot, authors: Mapping[int, str], excluding: int, text: str) -> int:
     reached = 0
     for user_id in authors:

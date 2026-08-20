@@ -11,6 +11,7 @@ from midden.llm.base import PromptKind, Tier
 from midden.llm.manual import CallContext
 from midden.llm.registry import DriverRegistry
 from midden.pipeline.compaction import compact_pending_weeks, weeks_awaiting_compaction
+from midden.pipeline.diff import split_sections
 from midden.pipeline.investigate import investigate
 from midden.pipeline.terms import extract_pending_terms
 from midden.prompts.render import render_log
@@ -113,3 +114,20 @@ def assembled_material(
     digests = "\n\n".join(compact.body for compact in compacts)
     tail = render_log(messages, repositories.transcripts.for_project(project.id))
     return f"{digests}\n\n{tail}".strip()
+
+
+CONTRADICTIONS_SECTION = 8
+NO_PREVIEW = "Восьмой раздел не найден — смотри файл целиком."
+
+
+def contradictions_preview(body: str) -> str:
+    """Pull section 8 out of a summary: the one part that is worth reading immediately."""
+    sections = split_sections(body)
+    found = sections.get(CONTRADICTIONS_SECTION)
+    if found is None:
+        return NO_PREVIEW
+
+    title, content = found
+    if not content:
+        return NO_PREVIEW
+    return f"## {CONTRADICTIONS_SECTION}. {title}\n{content}"
